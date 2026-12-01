@@ -8,6 +8,7 @@
     <ProjectReference Include="../Simulation.Core/Simulation.Core.csproj" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/CoreProbeTests.cs" Link="CoreProbeTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/FlatTestTerrainTests.cs" Link="FlatTestTerrainTests.cs" />
+    <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/GolfEquipmentSpecsTests.cs" Link="GolfEquipmentSpecsTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />

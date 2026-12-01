@@ -135,3 +135,20 @@ java.lang.Class.forName:591
 - **비용과 범위.** 생성 1회에 정점·중심점 합계 57,881번 코어를 조회하고 법선과 Bounds를 계산한다. 프레임마다 Mesh를 갱신하는 경로는 없다. 같은 면적에서 간격을 절반으로 줄이면 삼각형 수는 4배가 되며 현 16비트 인덱스의 정점 범위를 넘는다. 이번 단계는 Editor 검증까지이며 Android 빌드·실기기 프레임 시간과 메모리 측정은 후속 범위다.
 
 재실행하려면 그래픽 장치가 활성화된 Unity EditMode Test Runner에서 `GolfStrategyLab.Simulation.Core.Tests`와 `GolfStrategyLab.Presentation.Tests`를 실행한다. Editor 실행 전에 환경 변수 `GSL_TERRAIN_CAPTURE`에 쓰기 가능한 PNG 경로를 지정하면 세로 렌더 검사 중 캡처를 저장한다.
+
+## 2026-12-01 · v0.1 Step 1.4 공·홀·깃대와 위치 마커
+
+기준 커밋 `96a3e0a`의 ShortGameTest에 `Golf Landmarks` 루트를 추가했다. 공과 홀은 [코어 규격과 지형 기준점](ARCHITECTURE.md)을 사용한다. 별도 원형·마름모형 Mesh의 크기를 바꿔도 실제 장비의 위치·치수와 코어 데이터는 유지된다.
+
+| 검사 | 확인 결과 |
+| --- | --- |
+| 실제 장비 | 공 Mesh는 세 축 모두 지름 0.04267 m, 중심 (0, 0.021335, 0), 최하단 Y = 0이다. 홀 원판의 X·Z 지름은 각각 0.108 m, 중심은 (0, 0.0025, 20), 윗면은 Y = 0.003 m다. 지면 기준으로 출발점에서 홀까지 20 m다. |
+| 깃대·깃발 | 지름 0.018 m인 깃대는 홀의 지면부터 Y = 1.8 m까지 선다. 붉은 깃발의 중심은 (0.225, 1.65, 20), 크기는 X·Y·Z 순서로 0.45 × 0.30 × 0.012 m다. 모두 L0 표시값이다. 장비·마커 계층에 Collider와 Rigidbody는 0개다. |
+| 치수 오류 수정 | 첫 검사에서 홀 지름이 0.216 m로 측정됐다. 설치된 Editor에서 구형 `Cylinder.fbx`의 실제 정점 폭이 2임을 확인했다. 홀·깃대 Mesh 참조를 정점 크기 1 × 2 × 1인 `New-Cylinder.fbx`로 교체한 뒤 실제 월드 치수로 재검증했다. |
+| 코어·Scene 회귀 | SDK 10.0.404의 독립 NUnit **46/46**, Unity Editor 6000.6.11f1 EditMode **60/60** 통과, 건너뜀 0. 기존 42개 공통 테스트와 8개 Presentation 테스트를 포함한다. 두 코어 DLL의 참조 어셈블리는 각각 `netstandard` 하나다. 기존 지형의 정점 19,481개, 삼각형 38,400개, 면적 1,200 m²와 표면 분류 검사가 통과했다. |
+| 마커 실측 | 공·홀 위치에서 보조 마커만 끈 비교 프레임과 픽셀 차이를 측정했다. 공/홀 순으로 720 × 1280에서 **18 × 18 / 18 × 17 px**, 1280 × 720에서 **14 × 14 / 14 × 13 px**였다. 외곽 폭을 1.5배로 바꾸는 검사에서 실제 공과 홀의 월드 Bounds는 동일했다. |
+| 렌더 회귀 | 기존 지면 표본을 공·홀에서 떨어진 내부점으로 옮겼다. 기존 Library의 첫 상공 프레임은 지면 세 색과 배경이 구별됐다. 새 Library의 첫 오프스크린 요청에서는 세 지면 표본이 모두 흰색으로 읽혀 Step 1.3의 초기화 현상이 재현됐다. 다음 프레임은 정상이며 세로·가로·홀 사선 PNG는 두 환경에서 각각 바이트 단위로 일치했다. 엔진 내부 원인은 미확정이다. |
+
+실제 Scene의 모든 장비·마커가 보이는 캡처다. 사선 두 장은 테스트가 연 Scene에서만 카메라를 잠시 재배치해 촬영했다. [세로 상공](evidence/step-1.4-overhead.png) · [가로 상공](evidence/step-1.4-wide.png) · [출발점 쪽 사선](evidence/step-1.4-ball.png) · [홀 쪽 사선](evidence/step-1.4-oblique.png)
+
+재실행 시 Presentation EditMode 테스트의 PNG 출력 환경 변수는 각각 `GSL_TERRAIN_CAPTURE`, `GSL_EQUIPMENT_LANDSCAPE_CAPTURE`, `GSL_EQUIPMENT_BALL_CAPTURE`, `GSL_EQUIPMENT_OBLIQUE_CAPTURE`다. 검증 범위는 Windows Editor에서의 정적 배치와 URP 렌더링이다. 공 운동·충돌·홀아웃·측정 성능은 미검증이며 Android 빌드는 Step 1.7 범위다.

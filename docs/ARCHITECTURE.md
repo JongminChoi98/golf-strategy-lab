@@ -48,6 +48,23 @@
 
 곡선 근처에서는 같은 삼각형 안의 두 지점도 코어에서 서로 다른 표면이 될 수 있다. 화면의 색은 삼각형 중심의 표면을 나타낸다. 샷 위치의 라이와 지면 높이를 판정할 때는 그 지점에서 코어의 `Sample`을 직접 호출한다. Mesh와 Material은 표시 계층에서만 사용한다.
 
+## 공·홀 규격과 위치 표시
+
+[GolfEquipmentSpecs](../Assets/GolfStrategyLab/Simulation/Core/GolfEquipmentSpecs.cs)는 SI 단위의 프로젝트 대표값을 `double`로 관리한다. 특정 제품을 실측한 자료가 없는 초기 장면에서 재현 가능한 한 가지 크기와 질량을 사용하기 위해, 규칙에 적힌 미터법 수치에서 다음 값을 채택했다.
+
+| 항목 | 공식 규칙의 의미 | 프로젝트 대표값 |
+| --- | --- | --- |
+| 공 지름 | 최소 42.67 mm | 0.04267 m, 반지름은 지름의 절반인 0.021335 m |
+| 공 질량 | 최대 45.93 g | 0.04593 kg |
+| 홀 지름 | 규정 지름 108 mm | 0.108 m, 반지름 0.054 m |
+| 홀 깊이 | 최소 101.6 mm | 0.1016 m |
+
+공의 한계값은 장비 규칙 Part 4의 Weight와 Size, 홀 치수는 Rules of Golf의 Hole 정의에 근거한다. 이 항목의 근거 등급은 문헌 기반 L1이다. 이 등급이 적용되는 범위는 치수와 질량이며, 공의 비행·반발·구름 성능은 미검증이다. [USGA Equipment Rules, Part 4](https://www.usga.org/equipment-standards/equipment-rules-2019/equipment-rules/part-4-rule-4.html) · [USGA Appendix III](https://www.usga.org/etc/designs/usga/content/rule-book/rule-14324.html) · [R&A Equipment Rules, Part 4](https://www.randa.org/en/roe/the-rules-of-equipment/part-4-conformance-of-balls) · [R&A Rules of Golf, Hole](https://www.randa.org/rog/definitions?definitionsEdition=RulesOfGolf)
+
+[GolfLandmarksView](../Assets/GolfStrategyLab/Presentation/GolfLandmarksView.cs)는 코어의 `BallCenter(terrain.Start)`를 읽어 흰 구의 중심을 (0, 0.021335, 0)에 놓는다. 구의 최하단은 출발점의 지면 Y = 0이다. 홀 기준점은 `terrain.Hole`의 (0, 0, 20)이다. 어두운 원판 윗면만 지면보다 3 mm 높여 겹침을 피하고, 지름은 코어 값을 그대로 쓴다. 깊이는 코어의 규격 데이터로 유지한다. 이 원판은 시각 표식이며 지형에 구멍이나 충돌 경계를 만들지 않는다.
+
+깃대는 홀 지면에서 위로 1.8 m, 깃발은 상단에서 +X 방향으로 뻗는다. 깃대 높이·두께, 깃발 치수, 표시 오프셋과 마커 크기는 모두 L0 표현값이다. 흰 원형 테두리는 공, 붉은 마름모 테두리는 홀에 대응한다. 두 테두리의 기본 외경 또는 대각선은 0.8 m이며 지면 위 5 mm에 있다. 상공 카메라에서 720 × 1280 기준 약 18 px를 얻기 위한 고정 월드 크기이므로 해상도와 시점에 따라 픽셀 크기가 달라진다. `MarkerDiameterMeters`는 두 테두리의 Transform에만 적용된다. 계산용 공·홀 규격과 `FlatTestTerrain.Sample`은 시각 컴포넌트를 참조하지 않는다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |
