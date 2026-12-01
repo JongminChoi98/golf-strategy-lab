@@ -2,11 +2,49 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — Development environment setup. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
+**Project status** — v0.0 development environment complete. The shared core passed standalone NUnit and Unity EditMode tests on Windows. The Android IL2CPP player ran the same calculation on a Galaxy SM-S931N. iOS and Web builds are unverified. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The project uses the Universal 3D template with URP 17.6.0. Open `Assets/Scenes/SampleScene.unity` to inspect the default scene. The template's [license notice](docs/UNITY_TEMPLATE_LICENSE.md) covers the bundled template content.
 
-The planned simulation core targets .NET Standard 2.1, with independent tests targeting .NET 10. From the repository root, `dotnet --version` reports the SDK selected by [global.json](global.json). See the [development log](docs/DEVELOPMENT_LOG.md) for verified setup steps.
+Unity and the standalone .NET Standard 2.1 library compile the same [core source](Assets/GolfStrategyLab/Simulation/Core/CoreProbe.cs). A .NET 10 NUnit runner and Unity EditMode compile the same [test fixture](Assets/GolfStrategyLab/Tests/EditMode/CoreProbeTests.cs). The initial calculation checks the toolchains. Golf simulation models are planned for later milestones.
+
+## Running the core checks
+
+Run these PowerShell commands from the repository root. The [SDK configuration](global.json) selects .NET 10.0.404 or an allowed patch. The first standalone test run restores its NUnit runner packages from NuGet.
+
+```powershell
+dotnet --version
+dotnet build dotnet/Simulation.Core/Simulation.Core.csproj -c Release
+dotnet test dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj -c Release
+```
+
+For Unity, run `GolfStrategyLab.Simulation.Core.Tests` in the EditMode Test Runner, or close the project in the Editor and run the batch equivalent. The result XML lists each test and its outcome.
+
+```powershell
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe'
+$results = Join-Path $env:TEMP 'GolfStrategyLab-checks'
+New-Item -ItemType Directory -Force -Path $results | Out-Null
+$arguments = @('-batchmode', '-nographics', '-projectPath', '.', '-buildTarget', 'Android',
+    '-runTests', '-testPlatform', 'EditMode', '-assemblyNames', 'GolfStrategyLab.Simulation.Core.Tests',
+    '-testResults', ('"{0}\editmode.xml"' -f $results), '-logFile', ('"{0}\editmode.log"' -f $results))
+(Start-Process -FilePath $editor -ArgumentList $arguments -Wait -PassThru).ExitCode
+```
+
+For the device check, use **File → Build Profiles → Android**. Enable **Development Build**, disable **Build App Bundle**, and build the enabled `SampleScene` to `$results\GolfStrategyLab-dev.apk`. Use the existing ARM64/IL2CPP settings and the same development signing key to update `com.golfstrategylab.dev` on the connected USB device.
+
+```powershell
+$adb = Join-Path (Split-Path $editor) 'Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe'
+$androidUser = (& $adb -d shell am get-current-user).Trim()
+& $adb -d install -r --user $androidUser "$results\GolfStrategyLab-dev.apk"
+& $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity
+```
+
+After the sky and horizon appear, inspect the app's log. A successful development player prints `GSL_CORE_PROBE PASS 2147483647 + 1 = 2147483648`. The [development log](docs/DEVELOPMENT_LOG.md) records the device result and the separate Android startup exception.
+
+```powershell
+$appPid = (& $adb -d shell pidof -s com.golfstrategylab.dev).Trim()
+& $adb -d logcat -d "--pid=$appPid" -s Unity AndroidRuntime libc
+```
 
 ## The first learning experience
 

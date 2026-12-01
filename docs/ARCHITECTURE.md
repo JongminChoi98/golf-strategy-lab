@@ -4,6 +4,18 @@
 
 모든 학습 모드는 상황, 라이, 샷 선택과 플레이어 조건을 공통 계산 코어(Pure C# Simulation Core)에 전달한다. 코어는 물리 모델로 한 번의 샷을 계산하고 통계 모델로 반복 시도의 변동을 표현한다. Unity 클라이언트는 입력과 시드 등을 전달하고 결과를 그린다. 코어의 입력·출력에는 Unity 장면, 카메라, 프레임 시간이나 UI 객체가 필요 없어야 한다(GSL-F10, GSL-Q01).
 
+## v0.0 코어와 테스트의 소유 위치
+
+| 위치 | 책임과 참조 방향 |
+| --- | --- |
+| `Assets/GolfStrategyLab/Simulation/Core/` | 코어 C# 원본과 `GolfStrategyLab.Simulation.Core.asmdef`. No Engine References를 켰으며 참조하는 Unity 어셈블리와 사전 컴파일 플러그인은 없다. |
+| `dotnet/Simulation.Core/` | SDK 프로젝트가 위 폴더의 C# 원본을 MSBuild `Compile Include`로 직접 컴파일해 `netstandard2.1` 라이브러리를 만든다. Unity도 같은 이름의 어셈블리를 자체 컴파일한다. |
+| `Assets/GolfStrategyLab/Tests/EditMode/` | Editor 전용 테스트 어셈블리가 코어를 참조한다. 공통 NUnit 픽스처에서 정수 합과 코어 DLL의 Unity 참조 유무를 검사한다. |
+| `dotnet/Simulation.Core.Tests/` | `net10.0` NUnit 실행기는 라이브러리를 `ProjectReference`로 참조하고 같은 테스트 파일을 링크한다. Unity Editor 전용 검사를 추가할 때는 독립 테스트에 포함할 공통 파일만 명시한다. |
+| `Assets/GolfStrategyLab/Tests/Android/` | Android Player에서 컴파일하며, `Debug.isDebugBuild`가 참인 경우에만 첫 Scene 로드 직후 코어를 호출하고 실측값을 기기 로그에 출력한다. Unity 생명주기와 로깅 의존성은 이 호출부에 둔다. |
+
+`CoreProbe.Add`는 두 32비트 정수를 64비트 합으로 반환하는 도구 체인 검사용 계산이다. 양수 경계 입력 `2147483647 + 1`의 기대값은 `2147483648`이다. 아래 여섯 모듈은 후속 개발 설계다. v0.0에서 GSL-Q01 검증은 공통 소스·어셈블리 경계와 호출 경로까지다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |
@@ -43,6 +55,6 @@ Unity URP는 코어가 반환한 궤적과 정지 지점을 3D 장면에 표시�
 | 영역 | 계획한 기술과 역할 |
 | --- | --- |
 | 앱과 그래픽 | 초기 개발 기준은 Unity 6.6 Editor `6000.6.11f1`과 Universal 3D(URP)다. Unity 6.7 LTS 출시 이후 에셋 임포트, 패키지, 컴파일과 테스트 호환성을 검토한 뒤 전환 여부를 결정한다. Blender로 3D 에셋을 제작한다. |
-| 계산과 분석 | Pure C# 코어의 호환 목표는 `netstandard2.1`이다. Unity와 독립된 테스트 프로젝트는 `net10.0`에서 같은 코어를 참조하도록 구성할 예정이다. 루트 `global.json`은 독립 빌드·테스트용 SDK를 선택한다. Unity의 스크립트 컴파일러와 플레이어 런타임은 Editor가 관리한다. Python, NumPy, SciPy, Jupyter는 오프라인 모델 탐색과 보정에 사용한다. |
+| 계산과 분석 | 독립 라이브러리는 `netstandard2.1`, 테스트 실행기는 `net10.0`을 대상으로 한다. 루트 `global.json`은 독립 빌드·테스트용 SDK를 선택한다. Unity의 스크립트 컴파일러와 플레이어 런타임은 Editor가 관리한다. Python, NumPy, SciPy, Jupyter는 향후 오프라인 모델 탐색과 보정에 사용한다. |
 | 데이터 교환 | JSON과 CSV로 조건, 파라미터 또는 측정값을 교환한다. 상세 스키마는 데이터 항목 확정 후 정한다. |
 | 검증과 형상 관리 | NUnit으로 코어를, Unity Test Framework로 Unity 연동을 검증한다. Git과 GitHub로 변경 이력을 관리한다. |

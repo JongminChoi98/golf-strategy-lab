@@ -41,6 +41,11 @@
 ExportedObj/
 .consulo/
 *.csproj
+!/dotnet/Simulation.Core/Simulation.Core.csproj
+!/dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj
+bin/
+obj/
+TestResults/
 *.unityproj
 *.sln
 *.slnx

@@ -68,3 +68,37 @@
 | 실행·렌더링 | UnityPlayerGameActivity 콜드 실행 성공. Android가 보고한 Activity 시작 시간은 258ms다. 앱의 전경 포커스와 Adreno 830의 Vulkan 초기화를 확인했다. 실기기 캡처에서 기본 Scene의 푸른 하늘, 지평선, 하단의 Development Build 표시를 확인했다. |
 | 오류·경고 | 첫 시도는 임시 스크립트의 `GetSteps()` 호출로 컴파일 오류가 발생했다. 설치된 Editor의 `BuildReport.steps`로 수정하고 재빌드했다. 성공 회차의 Editor 로그에는 라이선싱 진단 및 렌더 파이프라인 패키지의 partial class 관련 메시지가 있었다. 기기에서는 `AssetPackManager`를 찾지 못한 `ClassNotFoundException`이 Unity 오류로 1회 기록됐다. 실행 86초 시점에 앱은 살아 있었고 해당 앱의 치명적 오류·크래시·ANR 기록은 발견되지 않았다. |
 | 판정·범위 | 단일 기기에서 개발 APK 빌드·설치·실행·렌더링 통과. 출시 빌드, 다른 OS·기기 호환성, 장시간 안정성, 성능, Play Asset Delivery, iOS와 Web은 미검증이다. 임시 빌드 스크립트와 .meta는 제거했다. APK·로그·화면 캡처는 저장소 밖에 보관했다. |
+
+## 2026-12-01 · Step 0.10 Simulation Core 기반과 v0.0 검증
+
+### Android 시작 예외 조사
+
+기기에 설치된 Step 0.9 APK의 SHA-256이 당시 산출물과 일치했다. 기존 앱 로그에는 `AssetPackManager`를 찾지 못한 예외 메시지만 있고 Java 프레임은 없었다. 같은 APK의 콜드 실행에서 Java 디버거를 사용해, 부모 클래스 로더의 탐색과 실제 DEX 검색 실패를 구분했다. 아래는 기존 로그와 메시지가 일치하는 `ClassNotFoundException`을 던진 시점의 Java 프레임 전체다(위에서부터 예외 발생 위치).
+
+```text
+dalvik.system.BaseDexClassLoader.findClass:253
+java.lang.ClassLoader.loadClass:644
+java.lang.ClassLoader.loadClass:580
+java.lang.Class.classForName [native]
+java.lang.Class.forName:591
+```
+
+- **패키징 근거.** Step 0.9 APK의 모든 DEX(4개)에 `com.google.android.play.core.assetpacks.AssetPackManager` 정의가 없다. Gradle에는 launcher·unityLibrary만 포함됐고 PAD 의존성이나 에셋 팩 모듈이 없었다. Split Application Binary는 꺼져 있다. Unity 6.6은 에셋 팩이 있는 프로젝트에서 PlayCore 의존성을 추가한다고 설명한다. [Unity 6.6 런타임 에셋 팩 문서](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/android/developing/application-size-restrictions/play-asset-delivery/asset-packs-manage)
+- **발생 위치와 한계.** 기존 개발 APK를 다시 시작하면 APK 마운트 후, `InitializeScriptEngine OK` 전에 Unity가 오류를 한 번 기록하고 Vulkan 초기화를 계속한다. 프로젝트 코드에는 PAD 호출이 없다. 설치된 Unity Player의 네이티브 심볼에는 `AndroidAssetPacks::InitManager`가 있다. 관측 순서는 Player 초기화 중의 클래스 탐색과 일치한다. 기기는 네이티브 백트레이스 요청에 root 권한이 필요하다고 응답했다. 실제 네이티브 호출 함수·분기는 확정할 수 없었다.
+- **공식 자료 대조.** 6000.6.11f1 릴리스 노트와 Issue Tracker에서 이번 스택과 조건이 일치하는 공개 수정 항목을 확인하지 못했다. 관련 사례 UUM-10802는 이미 포함된 Play Core에서 메서드를 찾지 못해 크래시가 발생한 사례다. 이번 APK에서는 해당 클래스 정의 자체가 없다. [6000.6.11f1 릴리스 노트](https://unity.com/releases/editor/whats-new/6000.6.11f1) · [UUM-10802](https://issuetracker.unity.com/issues/16568/crash-when-using-unity-built-in-play-asset-delivery-integration-together-with-play-core-libraries-200)
+
+### 코어·Android 최종 검증
+
+| 확인 항목 | 결과와 근거 |
+| --- | --- |
+| 소스와 의존성 | MSBuild의 컴파일 입력과 Unity 컴파일러 응답 파일이 같은 코어 원본과 테스트 원본을 가리켰다. No Engine References를 사용하며 두 코어 DLL의 메타데이터에서 참조 어셈블리는 각각 `netstandard` 하나였다. |
+| 독립 실행 | 루트 SDK `10.0.404`. `netstandard2.1` Release 빌드 성공(경고·오류 0). `net10.0`에서 NUnit 4.6.1 테스트 4개를 모두 통과했다. |
+| Unity EditMode | Unity Test Framework 1.8.0에서 같은 4개 테스트 통과, 건너뜀 0. 두 실행기에서 상쇄·32비트 상한 초과·하한 미만의 합이 각각 0, 2147483648, -2147483649였고 Unity 어셈블리 참조 부재 검사도 통과했다. |
+| Android 빌드 | 소스·에셋·패키지·설정 84개 파일을 저장소와 해시 대조한 별도 빌드 디렉터리를 사용했다. 첫 회귀 빌드에서 UAC0009를 발견해 검증 코드의 개발 빌드 판별을 `Debug.isDebugBuild`로 바꿨다. 최종 ARM64 IL2CPP Development APK 빌드 성공(캐시 사용 49.8초, 오류·경고 0, 39,964,167바이트). APK SHA-256은 `4df41b2a9b5dfb18b09ccdfb5e7a9a18035a061caa202e29879546654c015dbb`다. |
+| 업데이트·실행 | SM-S931N(Android 17, API 37)에 기존 서명과 동일한 `com.golfstrategylab.dev`를 `adb install -r`로 업데이트했다. Step 0.9 최초 설치 시각이 유지됐으며 설치된 APK 해시가 최종 산출물과 일치했다. 콜드 실행한 IL2CPP 프로세스에서 `GSL_CORE_PROBE PASS 2147483647 + 1 = 2147483648`을 확인했다. |
+| 렌더링·런타임 | Adreno 830에서 Vulkan 초기화를 확인했다. 전경 SampleScene의 하늘·지평선·Development Build 표시가 렌더링됐고 1080 × 2340 PNG가 Step 0.9 캡처와 바이트 단위로 일치했다. 최종 콜드 실행 후 1분 55초 시점에 같은 프로세스가 유지됐다. 클래스 조회 오류 1회, 추가 Unity 오류·치명적 신호·앱 종료 이력의 크래시·ANR은 0건이었다. |
+| 범위·판정 | v0.0 완료. DEC-01은 독립 빌드·테스트와 Android 개발 기기 경로까지 확정했다. GSL-Q01은 코어 경계·동일 입력 결과·IL2CPP 호출까지 검증했다. 물리·확률·스코어 모델과 코어 결과 시각화는 후속 구현 대상이다. iOS·Web, 출시 빌드와 장시간 안정성은 미검증이다. |
+
+**남은 오류와 후속 확인.** 직접 설치한 단일 APK에서 예외 이후에도 코어 실행과 렌더링이 확인돼 v0.0 완료 기준을 충족했다. PAD 라이브러리 추가나 로그 필터 변경은 적용하지 않았다. 다음 Editor 호환성 검토 때 동일한 APK 조건으로 콜드 실행을 반복하고, 처음으로 AAB/PAD를 도입할 때는 실제 에셋 팩 다운로드·로드를 별도로 검증한다. 오류가 Scene 로드 실패나 크래시를 동반하면 해당 플랫폼 검증을 보류하고 최소 재현 프로젝트와 스택으로 Unity 이슈를 재검토한다.
+
+재실행 명령과 기기 로그의 기대값은 [README](../README.md)에 있다. APK, 테스트 결과, 스택, 앱 로그와 화면 캡처는 저장소 밖에 보관했다.

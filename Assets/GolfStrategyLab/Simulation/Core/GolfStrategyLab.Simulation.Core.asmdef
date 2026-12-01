@@ -1,0 +1,8 @@
+{
+    "name": "GolfStrategyLab.Simulation.Core",
+    "rootNamespace": "GolfStrategyLab.Simulation.Core",
+    "references": [],
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "noEngineReferences": true
+}
