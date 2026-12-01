@@ -54,3 +54,17 @@
 | 최종 재임포트 | 임시 검사 코드와 전용 .meta를 저장소 밖으로 옮긴 뒤 같은 타깃으로 다시 열어 정상 종료했다. 세 실행 로그 모두 C# 컴파일 오류 0건이었다. 배치 모드의 Scene 로드 검사만 수행했고 화면 출력 품질은 평가하지 않았다. |
 | Git 관리 | Unity가 생성한 원본과 최종 `Assets/` 38개, `Packages/` 2개, `ProjectSettings/` 28개 파일의 내용이 일치했다. 에셋·폴더에 대응하는 고유 GUID 22개와 manifest·잠금 파일의 의존성 56개를 검증했다. 패키지 출처는 Editor 내장 또는 공식 Unity 레지스트리다. 공개 대상에서 인증 정보·개인 경로를 발견하지 않았고, 캐시·테스트 로그·IDE 생성 파일은 제외했다. |
 | Step 0.7 판정 | URP 초기화 및 개발 환경 검증 통과. Android 실기기 빌드·배포, iOS/Web 빌드, 코어 전용 NUnit 테스트 구성과 시각 품질 검증은 후속 범위다. |
+
+## 2026-12-01 · Step 0.9 Android 실기기 빌드 및 실행
+
+기준 커밋 `ebef68b`에서 로컬과 원격 `main`의 일치를 확인하고, 기존 `Assets/Scenes/SampleScene.unity` 한 개로 Android 개발 파이프라인을 검증했다(DEC-01).
+
+| 항목 | 실측 결과 |
+| --- | --- |
+| 기기·도구 | SM-S931N, Android 17(API 37), arm64-v8a, 1080 × 2340. ADB 37.0.1에서 승인된 기기로 인식했다. Unity 6000.6.11f1, URP 17.6.0, Build Tools 36.0.0, NDK r27c, OpenJDK 17.0.21을 사용했다. |
+| 빌드 설정 | 앱 이름 `Golf Strategy Lab`, Android 개발 ID `com.golfstrategylab.dev`, ARM64 단일 ABI, IL2CPP. Unity `BuildPipeline.BuildPlayer`에 `BuildOptions.Development`를 지정해 APK를 생성했다. 산출물의 minSdk는 26, targetSdk는 36이다. 출시용 ID와 지원 OS 정책은 미정이다. |
+| 빌드 결과 | Unity BuildReport 기준 성공, 288.8초, 오류 0건·경고 0건. 성공 회차의 Editor 실행부터 종료까지는 298.8초였다. APK 실파일은 39,962,947바이트(38.11 MiB), SHA-256은 `a3d88c9a3898ee69b28c0715da8cb7880d0078371f44725bccd36a1d6ec062e3`이다. |
+| APK 검사·설치 | 서명 검증을 통과했다. APK에서 앱 이름, 패키지 ID, 디버그 가능 플래그, arm64-v8a 및 libil2cpp.so를 확인했다. 대상 ID의 기존 앱·잔존 패키지 기록이 없는 현재 사용자에 ADB로 신규 설치했다. |
+| 실행·렌더링 | UnityPlayerGameActivity 콜드 실행 성공. Android가 보고한 Activity 시작 시간은 258ms다. 앱의 전경 포커스와 Adreno 830의 Vulkan 초기화를 확인했다. 실기기 캡처에서 기본 Scene의 푸른 하늘, 지평선, 하단의 Development Build 표시를 확인했다. |
+| 오류·경고 | 첫 시도는 임시 스크립트의 `GetSteps()` 호출로 컴파일 오류가 발생했다. 설치된 Editor의 `BuildReport.steps`로 수정하고 재빌드했다. 성공 회차의 Editor 로그에는 라이선싱 진단 및 렌더 파이프라인 패키지의 partial class 관련 메시지가 있었다. 기기에서는 `AssetPackManager`를 찾지 못한 `ClassNotFoundException`이 Unity 오류로 1회 기록됐다. 실행 86초 시점에 앱은 살아 있었고 해당 앱의 치명적 오류·크래시·ANR 기록은 발견되지 않았다. |
+| 판정·범위 | 단일 기기에서 개발 APK 빌드·설치·실행·렌더링 통과. 출시 빌드, 다른 OS·기기 호환성, 장시간 안정성, 성능, Play Asset Delivery, iOS와 Web은 미검증이다. 임시 빌드 스크립트와 .meta는 제거했다. APK·로그·화면 캡처는 저장소 밖에 보관했다. |
