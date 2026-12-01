@@ -1,0 +1,6 @@
+{
+    "name": "GolfStrategyLab.Presentation.Tests",
+    "references": ["GolfStrategyLab.Presentation", "GolfStrategyLab.Simulation.Core"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

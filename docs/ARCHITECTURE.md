@@ -36,7 +36,17 @@
 
 표면은 **Green → Fairway → Rough** 순서로 판정한다. 예를 들어 (X, Z) = (6, 13.6)은 타원과 페어웨이 오른쪽 변이 만나는 그린이고, 같은 X에서 Z가 바로 아래로 내려가면 페어웨이다. (8, 24.8)은 그린이며 같은 X에서 그보다 큰 첫 번째 `double` Z는 러프다.
 
-향후 Procedural Mesh는 모델의 경계·기준점과 표본을 읽고, Unity 정점을 만들 때 좌표를 `float`로 변환한다. 물리 엔진은 같은 모델의 `Sample`을 직접 호출한다. 따라서 정점 간격이나 렌더링 정밀도가 지면·표면 판정을 바꾸지 않는다.
+## v0.1 Procedural Mesh와 테스트 Scene
+
+`GolfStrategyLab.Presentation`은 `GolfStrategyLab.Simulation.Core`를 참조한다. [TerrainMeshBuilder](../Assets/GolfStrategyLab/Presentation/TerrainMeshBuilder.cs)는 `FlatTestTerrain.Bounds`에서 X·Z 격자를 만들고 끝 좌표를 모델의 최대 경계에 맞춘다. 격자 간격 0.25 m는 표시 해상도다. 각 정점의 Y는 `Sample(x, z).Height`에서 읽는다. 축 좌표·중심점·표면 조회는 `double`로 처리하고 Unity 정점과 UV를 저장할 때만 `float`로 변환한다.
+
+현재 영역은 120 × 160셀이고 이웃 셀이 정점을 공유한다. 각 셀을 남동–북서 대각선으로 나눠 위에서 보이는 두 삼각형을 만든다. 정점 법선과 Bounds는 완성된 Mesh에서 계산하며 UV는 전체 XZ 영역을 [0, 1]²에 대응시킨다. 삼각형마다 세 정점의 XZ 평균에서 코어의 표면을 조회하고 Green, Fairway, Rough 순서의 SubMesh에 인덱스를 추가한다. 세 URP/Lit Material이 한 겹의 지면을 나눠 그린다.
+
+[TerrainMeshView](../Assets/GolfStrategyLab/Presentation/TerrainMeshView.cs)는 활성화되거나 `Rebuild()`를 호출할 때 Mesh를 만들어 MeshFilter에 연결한다. 교체·비활성화 시 자신이 소유한 Mesh를 해제한다. 편집 모드에서는 즉시, 플레이 모드에서는 Unity의 지연 파괴를 사용한다. Scene에는 Material 참조와 컴포넌트를 저장하고 생성된 Mesh는 저장하지 않는다.
+
+[ShortGameTest](../Assets/GolfStrategyLab/Scenes/ShortGameTest.unity)의 상공 카메라는 +Z가 화면 위쪽인 직교 투영으로 지형 중앙을 본다. 화면에 담기는 세로 길이의 절반은 `1.05 × max(지형 길이/2, 지형 너비/(2 × 화면 종횡비))`로 맞춘다. 화면 비율이 바뀌어도 네 모서리가 보이며 Mesh를 다시 만들 필요가 없다.
+
+곡선 근처에서는 같은 삼각형 안의 두 지점도 코어에서 서로 다른 표면이 될 수 있다. 화면의 색은 삼각형 중심의 표면을 나타낸다. 샷 위치의 라이와 지면 높이를 판정할 때는 그 지점에서 코어의 `Sample`을 직접 호출한다. Mesh와 Material은 표시 계층에서만 사용한다.
 
 ## 모듈 책임
 
