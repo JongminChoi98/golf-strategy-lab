@@ -2,7 +2,11 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — Initial planning and architecture. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
+**Project status** — Development environment setup. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
+
+Open the repository root in Unity Hub with Editor `6000.6.11f1`. The project uses the Universal 3D template with URP 17.6.0. Open `Assets/Scenes/SampleScene.unity` to inspect the default scene. The template's [license notice](docs/UNITY_TEMPLATE_LICENSE.md) covers the bundled template content.
+
+The planned simulation core targets .NET Standard 2.1, with independent tests targeting .NET 10. From the repository root, `dotnet --version` reports the SDK selected by [global.json](global.json). See the [development log](docs/DEVELOPMENT_LOG.md) for verified setup steps.
 
 ## The first learning experience
 

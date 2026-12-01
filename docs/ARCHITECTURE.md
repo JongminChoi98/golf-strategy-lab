@@ -42,7 +42,7 @@ Unity URP는 코어가 반환한 궤적과 정지 지점을 3D 장면에 표시�
 
 | 영역 | 계획한 기술과 역할 |
 | --- | --- |
-| 앱과 그래픽 | Unity LTS, C#, Unity URP로 모바일 3D 장면, 카메라, 학습 UI를 구성한다. Blender로 3D 에셋을 제작한다. |
-| 계산과 분석 | Pure C# 코어가 앱의 계산을 담당한다. Python, NumPy, SciPy, Jupyter는 오프라인 모델 탐색과 보정에 사용한다. |
+| 앱과 그래픽 | 초기 개발 기준은 Unity 6.6 Editor `6000.6.11f1`과 Universal 3D(URP)다. Unity 6.7 LTS 출시 이후 에셋 임포트, 패키지, 컴파일과 테스트 호환성을 검토한 뒤 전환 여부를 결정한다. Blender로 3D 에셋을 제작한다. |
+| 계산과 분석 | Pure C# 코어의 호환 목표는 `netstandard2.1`이다. Unity와 독립된 테스트 프로젝트는 `net10.0`에서 같은 코어를 참조하도록 구성할 예정이다. 루트 `global.json`은 독립 빌드·테스트용 SDK를 선택한다. Unity의 스크립트 컴파일러와 플레이어 런타임은 Editor가 관리한다. Python, NumPy, SciPy, Jupyter는 오프라인 모델 탐색과 보정에 사용한다. |
 | 데이터 교환 | JSON과 CSV로 조건, 파라미터 또는 측정값을 교환한다. 상세 스키마는 데이터 항목 확정 후 정한다. |
 | 검증과 형상 관리 | NUnit으로 코어를, Unity Test Framework로 Unity 연동을 검증한다. Git과 GitHub로 변경 이력을 관리한다. |
