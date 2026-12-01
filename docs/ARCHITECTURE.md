@@ -4,17 +4,39 @@
 
 모든 학습 모드는 상황, 라이, 샷 선택과 플레이어 조건을 공통 계산 코어(Pure C# Simulation Core)에 전달한다. 코어는 물리 모델로 한 번의 샷을 계산하고 통계 모델로 반복 시도의 변동을 표현한다. Unity 클라이언트는 입력과 시드 등을 전달하고 결과를 그린다. 코어의 입력·출력에는 Unity 장면, 카메라, 프레임 시간이나 UI 객체가 필요 없어야 한다(GSL-F10, GSL-Q01).
 
-## v0.0 코어와 테스트의 소유 위치
+## 코어와 공통 테스트의 소유 위치
 
 | 위치 | 책임과 참조 방향 |
 | --- | --- |
 | `Assets/GolfStrategyLab/Simulation/Core/` | 코어 C# 원본과 `GolfStrategyLab.Simulation.Core.asmdef`. No Engine References를 켰으며 참조하는 Unity 어셈블리와 사전 컴파일 플러그인은 없다. |
 | `dotnet/Simulation.Core/` | SDK 프로젝트가 위 폴더의 C# 원본을 MSBuild `Compile Include`로 직접 컴파일해 `netstandard2.1` 라이브러리를 만든다. Unity도 같은 이름의 어셈블리를 자체 컴파일한다. |
-| `Assets/GolfStrategyLab/Tests/EditMode/` | Editor 전용 테스트 어셈블리가 코어를 참조한다. 공통 NUnit 픽스처에서 정수 합과 코어 DLL의 Unity 참조 유무를 검사한다. |
+| `Assets/GolfStrategyLab/Tests/EditMode/` | Editor 전용 테스트 어셈블리가 코어를 참조한다. 공통 NUnit 픽스처에서 코어의 계산 결과, 지형 경계와 코어 DLL의 Unity 참조 유무를 검사한다. |
 | `dotnet/Simulation.Core.Tests/` | `net10.0` NUnit 실행기는 라이브러리를 `ProjectReference`로 참조하고 같은 테스트 파일을 링크한다. Unity Editor 전용 검사를 추가할 때는 독립 테스트에 포함할 공통 파일만 명시한다. |
 | `Assets/GolfStrategyLab/Tests/Android/` | Android Player에서 컴파일하며, `Debug.isDebugBuild`가 참인 경우에만 첫 Scene 로드 직후 코어를 호출하고 실측값을 기기 로그에 출력한다. Unity 생명주기와 로깅 의존성은 이 호출부에 둔다. |
 
-`CoreProbe.Add`는 두 32비트 정수를 64비트 합으로 반환하는 도구 체인 검사용 계산이다. 양수 경계 입력 `2147483647 + 1`의 기대값은 `2147483648`이다. 아래 여섯 모듈은 후속 개발 설계다. v0.0에서 GSL-Q01 검증은 공통 소스·어셈블리 경계와 호출 경로까지다.
+`CoreProbe.Add`는 두 32비트 정수를 64비트 합으로 반환하는 도구 체인 검사용 계산이다. 양수 경계 입력 `2147483647 + 1`의 기대값은 `2147483648`이다. v0.0에서 GSL-Q01 검증은 공통 소스·어셈블리 경계와 호출 경로까지다.
+
+## v0.1 좌표계와 최초 평지 지형
+
+계산 좌표는 `(X, Y, Z)` 순서이며 +X는 오른쪽, +Y는 위, +Z는 출발점에서 바라보는 전방이다. 수평면은 XZ이고 높이는 Y다. 코어는 SI 단위를 사용하며 모든 좌표·반경·높이는 미터 단위의 `double`이다. Unity에서 **1 Unit = 1 m**로 대응한다.
+
+[FlatTestTerrain](../Assets/GolfStrategyLab/Simulation/Core/Terrain/FlatTestTerrain.cs)이 다음 값을 한 곳에서 제공한다. 이 레이아웃의 모든 수치는 개발용 가정값(`EvidenceLevel = "L0"`)이다.
+
+| 항목 | 값 |
+| --- | --- |
+| 전체 영역 | X ∈ [−15, 15], Z ∈ [−5, 35]. 너비 30 m, 전후 길이 40 m |
+| 지면과 기준점 | 전 영역 Y = 0. 출발점 (0, 0, 0), 홀 (0, 0, 20). XZ 수평 거리 20 m |
+| 그린 | 중심 (X, Z) = (0, 20), X 반경 10 m, Z 반경 8 m인 타원 |
+| 페어웨이 | X ∈ [−6, 6], Z ∈ [−5, 20]인 직사각형 중 그린이 차지하지 않은 부분 |
+| 러프 | 전체 영역 안에서 그린과 페어웨이를 제외한 부분 |
+
+`Contains(x, z)`는 전체 직사각형의 네 변과 꼭짓점을 포함한다. `Sample(x, z)`는 안쪽에서 `(Height, Surface)`를 반환한다. 영역 밖이거나 어느 한 축이라도 NaN 또는 ±Infinity이면 각각 `false`와 `null`을 반환한다.
+
+그린은 `((x − cx)/a)² + ((z − cz)/b)² ≤ 1`을 만족하는 닫힌 타원이다. 구현은 주어진 X에서 이 식을 Z 구간으로 푼다. `d = |x − cx|`가 `a`를 넘으면 그린 밖이다. 그 외에는 `h = b × √((a − d)(a + d)) / a`를 구해 `cz − h ≤ z ≤ cz + h`를 검사한다. 경계는 이렇게 산출한 `double` 끝값까지 포함하며 별도의 허용 오차를 더하지 않는다.
+
+표면은 **Green → Fairway → Rough** 순서로 판정한다. 예를 들어 (X, Z) = (6, 13.6)은 타원과 페어웨이 오른쪽 변이 만나는 그린이고, 같은 X에서 Z가 바로 아래로 내려가면 페어웨이다. (8, 24.8)은 그린이며 같은 X에서 그보다 큰 첫 번째 `double` Z는 러프다.
+
+향후 Procedural Mesh는 모델의 경계·기준점과 표본을 읽고, Unity 정점을 만들 때 좌표를 `float`로 변환한다. 물리 엔진은 같은 모델의 `Sample`을 직접 호출한다. 따라서 정점 간격이나 렌더링 정밀도가 지면·표면 판정을 바꾸지 않는다.
 
 ## 모듈 책임
 

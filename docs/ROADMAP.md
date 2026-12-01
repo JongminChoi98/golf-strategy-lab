@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-v0.0 개발 환경 구축은 Step 0.10에서 완료했다. 공통 코어의 독립 NUnit·Unity EditMode 실행과 Android 실기기 호출 경로를 확인했다. iOS·Web 빌드는 미검증이고 v0.1은 착수 전이다. 아래 표는 각 버전의 완료 기준이며, 단계별 근거는 [개발 기록](DEVELOPMENT_LOG.md), 요구사항과 결정 ID의 정의는 [요구사항](REQUIREMENTS.md)에 둔다.
+v0.0 개발 환경 구축은 Step 0.10에서 완료했다. 공통 코어의 독립 NUnit·Unity EditMode 실행과 Android 실기기 호출 경로를 확인했다. iOS·Web 빌드는 미검증이다. v0.1은 Step 1.2의 계산 좌표계와 평지 지형 모델까지 검증했다. 아래 표는 각 버전의 완료 기준이며, 단계별 근거는 [개발 기록](DEVELOPMENT_LOG.md), 요구사항과 결정 ID의 정의는 [요구사항](REQUIREMENTS.md)에 둔다.
 
 | 버전 | 개발 범위 | 완료 기준 | 관련 ID |
 | --- | --- | --- | --- |
