@@ -1,0 +1,121 @@
+using System;
+using GolfStrategyLab.Simulation.Core.Terrain;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace GolfStrategyLab.Presentation
+{
+    public enum CameraPreset { Overview, Player, Side }
+
+    [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(Camera))]
+    public sealed class ShortGameCamera : MonoBehaviour
+    {
+        [SerializeField] private GolfLandmarksView landmarks;
+        [SerializeField] private CameraPresetControls controls;
+        private readonly FlatTestTerrain terrain = new FlatTestTerrain();
+        private Camera lens;
+        private Vector2Int lastSize;
+        private Rect lastSafeArea;
+        private float lastMarkerPixels;
+
+        public CameraPreset Selected { get; private set; }
+
+        private void OnEnable()
+        {
+            lens = GetComponent<Camera>();
+            Select(CameraPreset.Overview);
+            RenderPipelineManager.beginCameraRendering += BeforeRender;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= BeforeRender;
+            if (lens != null) lens.ResetAspect();
+        }
+
+        public void Select(CameraPreset preset)
+        {
+            Selected = preset;
+            Fit();
+        }
+
+        private void BeforeRender(ScriptableRenderContext context, Camera renderingCamera)
+        {
+            if (renderingCamera != lens) return;
+            if (lastSize.x != lens.pixelWidth || lastSize.y != lens.pixelHeight || lastSafeArea != SafeArea()
+                || (landmarks != null && lastMarkerPixels != landmarks.MarkerDiameterPixels))
+                Fit();
+        }
+
+        private Rect SafeArea()
+        {
+            if (lens.targetTexture != null || Screen.width <= 0 || Screen.height <= 0)
+                return new Rect(0, 0, 1, 1);
+
+            var safe = Screen.safeArea;
+            return Rect.MinMaxRect(safe.xMin / Screen.width, safe.yMin / Screen.height,
+                safe.xMax / Screen.width, safe.yMax / Screen.height);
+        }
+
+        public void Fit()
+        {
+            if (lens == null) lens = GetComponent<Camera>();
+            lastSize = new Vector2Int(lens.pixelWidth, lens.pixelHeight);
+            if (lastSize.x <= 0 || lastSize.y <= 0) return;
+            lastSafeArea = SafeArea();
+            var content = lastSafeArea;
+            if (controls != null)
+                content = controls.Layout(Selected, lastSafeArea, lastSize);
+
+            float aspect = (float)lastSize.x / lastSize.y;
+            lens.aspect = aspect;
+            var b = terrain.Bounds;
+            var start = Point(terrain.Start);
+            var hole = Point(terrain.Hole);
+            Vector3 forward = (hole - start).normalized;
+            float width = (float)(b.MaxX - b.MinX);
+            float length = (float)(b.MaxZ - b.MinZ);
+            lens.orthographic = Selected != CameraPreset.Player;
+            switch (Selected)
+            {
+                case CameraPreset.Overview:
+                    Vector3 middle = new Vector3((float)((b.MinX + b.MaxX) / 2), start.y,
+                        (float)((b.MinZ + b.MaxZ) / 2));
+                    transform.SetPositionAndRotation(middle + Vector3.up * length, Quaternion.Euler(90, 0, 0));
+                    Frame(width / 2, length / 2);
+                    break;
+                case CameraPreset.Player:
+                    lens.fieldOfView = 50;
+                    Vector3 eye = start - 3 * forward + 1.6f * Vector3.up;
+                    Vector3 direction = (start - eye).normalized + (hole - eye).normalized;
+                    transform.SetPositionAndRotation(eye, Quaternion.LookRotation(direction, Vector3.up));
+                    break;
+                case CameraPreset.Side:
+                    Vector3 aim = (start + hole) / 2 + 3 * Vector3.up;
+                    Vector3 offset = Vector3.Cross(Vector3.up, forward) * width + 5 * Vector3.up;
+                    transform.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset, Vector3.up));
+                    Frame(Vector3.Distance(start, hole) / 2 + 2, 6);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(Selected));
+            }
+            if (landmarks != null)
+            {
+                lastMarkerPixels = landmarks.MarkerDiameterPixels;
+                landmarks.ProjectMarkers(lens, Selected == CameraPreset.Overview, content);
+            }
+
+            void Frame(float halfWidth, float halfHeight)
+            {
+                float size = 1.05f * Mathf.Max(halfWidth / (aspect * Mathf.Max(0.1f, content.width)),
+                    halfHeight / Mathf.Max(0.1f, content.height));
+                lens.orthographicSize = size;
+                transform.position += (0.5f - content.center.x) * 2 * size * aspect * transform.right
+                    + (0.5f - content.center.y) * 2 * size * transform.up;
+            }
+        }
+
+        private static Vector3 Point((double X, double Y, double Z) p) =>
+            new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+    }
+}

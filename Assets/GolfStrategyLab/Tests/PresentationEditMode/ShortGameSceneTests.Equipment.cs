@@ -25,7 +25,7 @@ namespace GolfStrategyLab.Presentation.Tests
         {
             var ball = Part(Components<GolfLandmarksView>().Single(), "Ball");
             Vector3 centre = ball.bounds.center;
-            camera.GetComponent<TerrainOverviewCamera>().enabled = false;
+            camera.GetComponent<ShortGameCamera>().enabled = false;
             camera.orthographic = false;
             camera.fieldOfView = 42f;
             camera.transform.position = centre + new Vector3(-0.28f, 0.32f, -1.12f);
@@ -116,12 +116,16 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(holeMarker.bounds.center.z, Is.EqualTo(cupBounds.center.z).Within(GeometryTolerance));
             Assert.That(ballMarker.bounds.min.y, Is.GreaterThan(ballBounds.min.y));
             Assert.That(holeMarker.bounds.min.y, Is.GreaterThan(cupBounds.max.y));
-            float original = view.MarkerDiameterMeters;
+            var rig = camera.GetComponent<ShortGameCamera>();
+            rig.Fit();
+            float originalWidth = ballMarker.bounds.size.x;
+            float original = view.MarkerDiameterPixels;
             try
             {
-                view.MarkerDiameterMeters = original * 1.5f;
-                Assert.That(ballMarker.bounds.size.x, Is.EqualTo(original * 1.5f).Within(GeometryTolerance));
-                Assert.That(holeMarker.bounds.size.x, Is.EqualTo(original * 1.5f).Within(GeometryTolerance));
+                view.MarkerDiameterPixels = original * 1.5f;
+                rig.Fit();
+                Assert.That(ballMarker.bounds.size.x, Is.EqualTo(originalWidth * 1.5f).Within(GeometryTolerance));
+                Assert.That(holeMarker.bounds.size.x, Is.EqualTo(originalWidth * 1.5f).Within(GeometryTolerance));
                 Assert.That(ball.bounds, Is.EqualTo(ballBounds));
                 Assert.That(cup.bounds, Is.EqualTo(cupBounds));
                 Assert.That(ball.bounds.size.y, Is.EqualTo(GolfEquipmentSpecs.BallDiameter).Within(GeometryTolerance));
@@ -129,7 +133,8 @@ namespace GolfStrategyLab.Presentation.Tests
             }
             finally
             {
-                view.MarkerDiameterMeters = original;
+                view.MarkerDiameterPixels = original;
+                rig.Fit();
             }
 
             // A circular ring crosses the diamond's diagonal edge even with identical materials.

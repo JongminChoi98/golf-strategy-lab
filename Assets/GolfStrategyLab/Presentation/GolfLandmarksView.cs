@@ -26,21 +26,17 @@ namespace GolfStrategyLab.Presentation
         private const float FlagHeight = 0.30f;
         private const float FlagThickness = 0.012f;
 
-        [SerializeField, Min(0.01f)] private float markerDiameterMeters = 0.8f;
-
-        public float MarkerDiameterMeters
+        [SerializeField, Min(1f)] private float markerDiameterPixels = 20f;
+        public float MarkerDiameterPixels
         {
-            get => markerDiameterMeters;
+            get => markerDiameterPixels;
             set
             {
                 if (!(value > 0f) || float.IsInfinity(value))
                     throw new ArgumentOutOfRangeException(nameof(value));
-
-                markerDiameterMeters = value;
-                ApplyMarkerSize();
+                markerDiameterPixels = value;
             }
         }
-
         private void OnEnable() => ApplyLayout();
 
         [ContextMenu("Apply Landmark Layout")]
@@ -52,7 +48,6 @@ namespace GolfStrategyLab.Presentation
                 return;
 
             var terrain = new FlatTestTerrain();
-            Vector3 start = ToVector3(terrain.Start);
             Vector3 hole = ToVector3(terrain.Hole);
 
             ball.localPosition = ToVector3(GolfEquipmentSpecs.BallCenter(terrain.Start));
@@ -66,21 +61,42 @@ namespace GolfStrategyLab.Presentation
             flagstick.localScale = new Vector3(FlagstickDiameter, FlagstickHeight / 2f, FlagstickDiameter);
             flag.localPosition = hole + new Vector3(FlagLength / 2f, FlagstickHeight - FlagHeight / 2f, 0f);
             flag.localScale = new Vector3(FlagLength, FlagHeight, FlagThickness);
-
-            ballMarker.localPosition = start + Vector3.up * MarkerOffset;
-            holeMarker.localPosition = hole + Vector3.up * MarkerOffset;
-            ApplyMarkerSize();
         }
 
-        private void ApplyMarkerSize()
+        public void ProjectMarkers(Camera lens, bool overhead, Rect visibleArea)
         {
-            var scale = new Vector3(markerDiameterMeters, 1f, markerDiameterMeters);
-            if (ballMarker != null)
-                ballMarker.localScale = scale;
-            if (holeMarker != null)
-                holeMarker.localScale = scale;
-        }
+            if (!ball || !holeDisc || !ballMarker || !holeMarker || lens.pixelHeight <= 0) return;
+            Place(ballMarker, ball.position, true);
+            Place(holeMarker, holeDisc.position, false);
 
+            void Place(Transform marker, Vector3 anchor, bool isBall)
+            {
+                var uv = lens.WorldToViewportPoint(anchor);
+                bool visible = uv.z >= lens.nearClipPlane && uv.z <= lens.farClipPlane &&
+                    uv.x > 0 && uv.x < 1 && uv.y > 0 && uv.y < 1;
+                float worldHeight = lens.orthographic ? 2 * lens.orthographicSize :
+                    2 * uv.z * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2);
+                float diameter = worldHeight * markerDiameterPixels / lens.pixelHeight *
+                    (Mathf.Min(lens.pixelWidth, lens.pixelHeight) / 720f);
+                if (isBall && GolfEquipmentSpecs.BallDiameter >= diameter * 0.65f)
+                    visible = false;
+                Vector3 position = overhead
+                    ? anchor + Vector3.up * (MarkerOffset - (isBall ? (float)GolfEquipmentSpecs.BallRadius :
+                        DiscTopOffset - DiscThickness / 2))
+                    : anchor + (lens.transform.up + (isBall ? -lens.transform.right : lens.transform.right)) * (diameter * 0.72f);
+                if (visible)
+                {
+                    var centre = (Vector2)lens.WorldToViewportPoint(position);
+                    float halfHeight = diameter / (2 * worldHeight);
+                    var margin = new Vector2(halfHeight / lens.aspect, halfHeight);
+                    visible = visibleArea.Contains(centre - margin) && visibleArea.Contains(centre + margin);
+                }
+                marker.gameObject.SetActive(visible);
+                if (!visible) return;
+                marker.SetPositionAndRotation(position, lens.transform.rotation * Quaternion.Euler(-90, 0, 0));
+                marker.localScale = new Vector3(diameter, 1, diameter);
+            }
+        }
         private static Vector3 ToVector3((double X, double Y, double Z) point) =>
             new Vector3((float)point.X, (float)point.Y, (float)point.Z);
     }

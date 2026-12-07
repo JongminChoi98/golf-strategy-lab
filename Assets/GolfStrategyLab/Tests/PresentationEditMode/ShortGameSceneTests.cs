@@ -81,7 +81,7 @@ namespace GolfStrategyLab.Presentation.Tests
             try
             {
                 camera.targetTexture = target;
-                camera.GetComponent<TerrainOverviewCamera>().Fit();
+                camera.GetComponent<ShortGameCamera>().Fit();
                 var terrain = new FlatTestTerrain();
                 var b = terrain.Bounds;
                 foreach (double x in new[] { b.MinX, b.MaxX })
@@ -177,8 +177,8 @@ namespace GolfStrategyLab.Presentation.Tests
                     Assert.That(height, Is.EqualTo(projected).Within(2f));
                     if (target.width == 720)
                     {
-                        Assert.That(width, Is.InRange(16, 20));
-                        Assert.That(height, Is.InRange(16, 20));
+                        Assert.That(width, Is.InRange(18, 24));
+                        Assert.That(height, Is.InRange(18, 24));
                     }
                 }
             }
@@ -198,7 +198,7 @@ namespace GolfStrategyLab.Presentation.Tests
             var hole = Part(landmarks, "Hole Disc");
             var centre = new Vector3((float)terrain.Hole.X, (float)terrain.Hole.Y, (float)terrain.Hole.Z);
             // Only this test's scene instance sees the temporary pose.
-            camera.GetComponent<TerrainOverviewCamera>().enabled = false;
+            camera.GetComponent<ShortGameCamera>().enabled = false;
             camera.orthographic = false;
             camera.fieldOfView = 45f;
             camera.transform.position = centre + new Vector3(1.8f, 1.35f, 3.1f);
@@ -231,7 +231,7 @@ namespace GolfStrategyLab.Presentation.Tests
                 camera.targetTexture = target;
                 camera.aspect = (float)width / height;
                 if (overview)
-                    camera.GetComponent<TerrainOverviewCamera>().Fit();
+                    camera.GetComponent<ShortGameCamera>().Fit();
                 ShaderUtil.allowAsyncCompilation = false;
                 var request = new RenderPipeline.StandardRequest { destination = target };
                 Assert.That(RenderPipeline.SupportsRenderRequest(camera, request), Is.True);

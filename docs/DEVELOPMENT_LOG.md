@@ -152,3 +152,21 @@ java.lang.Class.forName:591
 실제 Scene의 모든 장비·마커가 보이는 캡처다. 사선 두 장은 테스트가 연 Scene에서만 카메라를 잠시 재배치해 촬영했다. [세로 상공](evidence/step-1.4-overhead.png) · [가로 상공](evidence/step-1.4-wide.png) · [출발점 쪽 사선](evidence/step-1.4-ball.png) · [홀 쪽 사선](evidence/step-1.4-oblique.png)
 
 재실행 시 Presentation EditMode 테스트의 PNG 출력 환경 변수는 각각 `GSL_TERRAIN_CAPTURE`, `GSL_EQUIPMENT_LANDSCAPE_CAPTURE`, `GSL_EQUIPMENT_BALL_CAPTURE`, `GSL_EQUIPMENT_OBLIQUE_CAPTURE`다. 검증 범위는 Windows Editor에서의 정적 배치와 URP 렌더링이다. 공 운동·충돌·홀아웃·측정 성능은 미검증이며 Android 빌드는 Step 1.7 범위다.
+
+## 2026-12-07 · v0.1 Step 1.5 학습 시점 전환
+
+`4ca03b7`에서 시작했다. ShortGameTest의 카메라 하나에서 Overview → Player → Side를 즉시 전환한다. 초기 화면은 Overview다. 코어 지형·장비·기존 Mesh·SampleScene·Android 빌드 설정은 기준 커밋과 같다. [카메라와 UI 구조](ARCHITECTURE.md)
+
+| 화면 / 캡처 | Overview | Player | Side |
+| --- | --- | --- | --- |
+| 720 × 1280 | [상공](evidence/step-1.5/overview-720x1280.png) | [골퍼](evidence/step-1.5/player-720x1280.png) | [측면](evidence/step-1.5/side-720x1280.png) |
+| 1080 × 2340 | [상공](evidence/step-1.5/overview-1080x2340.png) | [골퍼](evidence/step-1.5/player-1080x2340.png) | [측면](evidence/step-1.5/side-1080x2340.png) |
+| 1280 × 720 | [상공](evidence/step-1.5/overview-1280x720.png) | [골퍼](evidence/step-1.5/player-1280x720.png) | [측면](evidence/step-1.5/side-1280x720.png) |
+
+- **구도.** 위 표의 해상도 순으로 Overview의 직교 반높이는 28.000 / 34.125 / 23.625 m, Side는 22.400 / 27.300 / 7.088 m였다. Side에서 +Z가 화면 오른쪽이며, 두 장비 사이의 지면 위 공간을 볼 수 있다. Player는 (0, 1.6, −3) m에서 수직 FOV 50°, 하향 16.03°다.
+- **마커 판독.** 마커 또는 가까운 실제 공만 숨긴 비교 프레임과의 픽셀 차이로 가시 폭을 측정했다. 짧은 변 720 px에서 표시된 보조 마커는 19–20 px, 1080 px에서는 29–30 px였다. Player 세로 화면의 실제 공은 18 / 32 px여서 원형 마커가 숨겨졌다. Player 가로에서는 원형 마커가 20 px였다. 홀 마름모는 아홉 조합 모두 식별됐다.
+- **입력.** Play Mode에서 가상 장치의 누름·해제 이벤트를 Queuing하고 실제 InputSystemUIInputModule과 GraphicRaycaster를 통해 Overview → Player(마우스) → Side(터치) → Overview(마우스) 전환을 확인했다. 선택 버튼 배경·밑줄, 12회 반복 전환 시 Camera·버튼 인스턴스 유지, 합성 Safe Area의 앵커·상단 여백도 검사했다.
+- **회귀.** 독립 NUnit 46/46, Unity 테스트 72/72(기존 60개, 신규 12개). 렌더 검사에서 아홉 조합 모두 UI와 공·홀이 확인됐다. 카메라 뒤·화면 밖 마커 숨김, 실제 장비 Bounds 보존, 기존 지형 면적·표면 분류도 통과했다.
+- **첫 프레임.** 기존 Library에서는 최초 상공 요청부터 세 지면과 배경이 구별됐다. 새 Library에서 상공 검사를 단독 실행하자 최초 요청의 지면 표본 세 개가 모두 흰색이었고 다음 프레임은 정상으로 돌아왔다. 최종 소스를 새로 임포트한 전체 실행도 72/72 통과했고, 안정화된 아홉 PNG가 작업 저장소의 결과와 각각 바이트 단위로 일치했다. 현상의 엔진 내부 원인은 미확정이다.
+
+재실행은 그래픽 장치를 사용하는 Windows Editor의 Test Runner에서 두 테스트 어셈블리를 선택한다. 개별 PNG는 Editor 실행 전 `GSL_CAMERA_<프리셋>_<화면너비>`를 쓰기 가능한 PNG 경로로 지정하면 저장된다(예: `GSL_CAMERA_Player_720`). 이번 검증은 Editor의 가상 포인터·렌더 타깃 기준이며 실제 모바일 터치, 기기 노치와 성능은 Step 1.7에서 확인할 범위다.

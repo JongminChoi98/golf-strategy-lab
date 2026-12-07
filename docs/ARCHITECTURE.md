@@ -44,8 +44,6 @@
 
 [TerrainMeshView](../Assets/GolfStrategyLab/Presentation/TerrainMeshView.cs)는 활성화되거나 `Rebuild()`를 호출할 때 Mesh를 만들어 MeshFilter에 연결한다. 교체·비활성화 시 자신이 소유한 Mesh를 해제한다. 편집 모드에서는 즉시, 플레이 모드에서는 Unity의 지연 파괴를 사용한다. Scene에는 Material 참조와 컴포넌트를 저장하고 생성된 Mesh는 저장하지 않는다.
 
-[ShortGameTest](../Assets/GolfStrategyLab/Scenes/ShortGameTest.unity)의 상공 카메라는 +Z가 화면 위쪽인 직교 투영으로 지형 중앙을 본다. 화면에 담기는 세로 길이의 절반은 `1.05 × max(지형 길이/2, 지형 너비/(2 × 화면 종횡비))`로 맞춘다. 화면 비율이 바뀌어도 네 모서리가 보이며 Mesh를 다시 만들 필요가 없다.
-
 곡선 근처에서는 같은 삼각형 안의 두 지점도 코어에서 서로 다른 표면이 될 수 있다. 화면의 색은 삼각형 중심의 표면을 나타낸다. 샷 위치의 라이와 지면 높이를 판정할 때는 그 지점에서 코어의 `Sample`을 직접 호출한다. Mesh와 Material은 표시 계층에서만 사용한다.
 
 ## 공·홀 규격과 위치 표시
@@ -63,7 +61,21 @@
 
 [GolfLandmarksView](../Assets/GolfStrategyLab/Presentation/GolfLandmarksView.cs)는 코어의 `BallCenter(terrain.Start)`를 읽어 흰 구의 중심을 (0, 0.021335, 0)에 놓는다. 구의 최하단은 출발점의 지면 Y = 0이다. 홀 기준점은 `terrain.Hole`의 (0, 0, 20)이다. 어두운 원판 윗면만 지면보다 3 mm 높여 겹침을 피하고, 지름은 코어 값을 그대로 쓴다. 깊이는 코어의 규격 데이터로 유지한다. 이 원판은 시각 표식이며 지형에 구멍이나 충돌 경계를 만들지 않는다.
 
-깃대는 홀 지면에서 위로 1.8 m, 깃발은 상단에서 +X 방향으로 뻗는다. 깃대 높이·두께, 깃발 치수, 표시 오프셋과 마커 크기는 모두 L0 표현값이다. 흰 원형 테두리는 공, 붉은 마름모 테두리는 홀에 대응한다. 두 테두리의 기본 외경 또는 대각선은 0.8 m이며 지면 위 5 mm에 있다. 상공 카메라에서 720 × 1280 기준 약 18 px를 얻기 위한 고정 월드 크기이므로 해상도와 시점에 따라 픽셀 크기가 달라진다. `MarkerDiameterMeters`는 두 테두리의 Transform에만 적용된다. 계산용 공·홀 규격과 `FlatTestTerrain.Sample`은 시각 컴포넌트를 참조하지 않는다.
+깃대는 홀 지면에서 위로 1.8 m, 깃발은 상단에서 +X 방향으로 뻗는다. 깃대 높이·두께, 깃발 치수와 표시 오프셋은 L0 표현값이다. 코어는 카메라, 마커와 uGUI를 참조하지 않는다.
+
+## Step 1.5 카메라와 화면 표시
+
+[ShortGameCamera](../Assets/GolfStrategyLab/Presentation/ShortGameCamera.cs)는 [ShortGameTest](../Assets/GolfStrategyLab/Scenes/ShortGameTest.unity)에 있는 단일 Camera의 위치·회전·투영을 담당한다. 기존 상공 카메라 컴포넌트의 스크립트 GUID를 이어받았다. 선택 또는 화면 크기·Safe Area 변경 시 다시 계산한다. 아래 길이·각도·여백은 학습 구도를 위한 초기 설정이다.
+
+| 프리셋 | 위치와 구도 |
+| --- | --- |
+| Overview (초기) | 직교 투영. Bounds의 XZ 중앙에서 지형 길이만큼 위에 놓고 수직 아래를 본다. +Z가 화면 위쪽이다. 유효 화면과 종횡비에 맞춰 두 축이 모두 들어가는 최소 반폭에 1.05배 여백을 준다. |
+| Player | 원근 투영, 수직 FOV 50°. 출발점에서 홀 반대 방향으로 3 m, 위로 1.6 m. 눈에서 출발점·홀로 향하는 두 단위 방향의 합을 바라봐 가까운 공과 먼 홀을 함께 담는다. 현재 위치는 (0, 1.6, −3), 하향각은 약 16.03°다. |
+| Side | 직교 투영. 출발점과 홀의 중점에서 위로 3 m를 기준으로 삼고, 진행 방향 오른쪽으로 지형 폭만큼, 추가로 5 m 위에서 바라본다. +Z가 화면 오른쪽이며 하향각은 약 9.46°다. 수평 반폭은 두 지점 거리의 절반 + 2 m, 세로 반폭은 6 m를 기준으로 가용 영역에 맞춘다. |
+
+두 직교 프리셋은 안전 영역의 상단 버튼 띠를 제외한 공간에 구도를 맞춘다. [CameraPresetControls](../Assets/GolfStrategyLab/Presentation/CameraPresetControls.cs)는 Scene에 저장된 세 uGUI 버튼에서 프리셋 선택을 전달하고, 선택된 버튼의 배경과 밑줄을 바꾼다. Canvas는 같은 카메라의 Screen Space – Camera 모드, 이벤트는 GraphicRaycaster와 InputSystemUIInputModule을 사용한다. 실제 디스플레이에서는 Screen.safeArea를 정규화하고 별도 RenderTexture에서는 대상 전체를 사용한다.
+
+흰 원은 공, 붉은 마름모는 홀이다. 두 외곽 Mesh는 카메라를 향하며 짧은 화면 변이 720 px일 때 폭 20 px, 1080 px일 때 30 px를 목표로 한다. 직교 투영에서는 세로 가시 범위, 원근에서는 각 대상의 카메라 깊이와 수직 FOV로 픽셀당 월드 길이를 구한다. 실제 공의 예상 폭이 목표의 65% 이상이면 공 마커를 숨긴다. 상공에서는 지면 위 5 mm에서 장비를 둘러싸고, 다른 시점에서는 장비 옆·위에 띄운다. 깊이 클립 범위나 뷰포트 밖인 기준점, 가용 영역에 온전히 들어가지 않는 표식은 숨긴다. 표시 계산은 마커 두 개에만 적용된다.
 
 ## 모듈 책임
 

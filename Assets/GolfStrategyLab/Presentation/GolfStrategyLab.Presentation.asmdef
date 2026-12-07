@@ -1,5 +1,5 @@
 {
     "name": "GolfStrategyLab.Presentation",
     "rootNamespace": "GolfStrategyLab.Presentation",
-    "references": ["GolfStrategyLab.Simulation.Core"]
+    "references": ["GolfStrategyLab.Simulation.Core", "UnityEngine.UI"]
 }
