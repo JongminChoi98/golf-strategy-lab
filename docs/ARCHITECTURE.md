@@ -92,6 +92,14 @@
 
 `Terrain.Start`는 지면 출발점이고 `CurrentBallCenter`는 현재 표시할 중심이다. 최초 배치와 명시적 `ResetBallCenter()`는 `GolfEquipmentSpecs.BallCenter(Terrain.Start)`를 사용한다. 컴포넌트 재활성화는 마지막 중심을 다시 표시하고, Scene 재로드는 새 Context와 초기 중심으로 시작한다. 계산된 위치는 Scene 에셋의 샷 상태로 직렬화하지 않는다. 이 전달 경로는 위치 표시에 한정되며 물리 결과의 형식·계산 시점은 v0.2에서 설계한다.
 
+## Android 실기기 검증 경로
+
+개발 APK는 `EditorBuildSettings`의 활성 Scene 목록을 순서대로 사용한다. 첫 항목은 `ShortGameTest`다. [AndroidDevelopmentBuild.Run](../Assets/GolfStrategyLab/Editor/AndroidDevelopmentBuild.cs)은 시작 Scene, 앱 이름·ID, ARM64와 IL2CPP를 확인하고 Development 옵션으로 APK를 만든다. 출력 경로와 재실행 명령은 [README](../README.md)에 있다.
+
+기본 Android CoreProbe는 개발 플레이어에서 덧셈 결과를 기록한다. [AndroidDeviceCheck](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs)는 같은 개발 APK를 `--ez gslVerify true`로 시작할 때 추가로 동작한다. Scene 인스턴스의 지형 참조를 대조하고 합성 공 중심 (2, 1.25, 9) m를 전달해 실제 Transform을 검사한 뒤 초기 위치를 복원한다. 합성 좌표는 데이터 전달 경로를 점검하는 입력이다.
+
+프리셋·해상도·Safe Area가 바뀌거나 앱이 복귀하면 측정 창을 초기화한다. 3초 뒤 연속된 300개 Unity LateUpdate 간격을 단조 시계로 수집한다. 평균 FPS는 300을 총 경과 초로 나눈 값이며 P95는 정렬한 표본의 95번째 백분위(nearest rank)다. 이 지표는 Unity 플레이어 루프의 실행 간격이다. 별도 CPU·GPU 값은 FrameTimingManager가 반환한 서로 다른 타임스탬프 중 양수인 시간만 사용한다. 메모리는 Unity 할당량과 Android 앱 프로세스의 PSS를 따로 기록한다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |

@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-v0.0 개발 환경 구축은 Step 0.10에서 완료했다. 공통 코어의 독립 NUnit·Unity EditMode 실행과 Android 실기기 호출 경로를 확인했다. iOS·Web 빌드는 미검증이다. v0.1의 Step 1.6에서는 Scene의 공유 지형과 계산된 공 중심을 Unity에 전달하는 경로를 구성했다. Android 실기기 검증은 Step 1.7의 범위다. 아래 표는 각 버전의 완료 기준이며, 단계별 근거는 [개발 기록](DEVELOPMENT_LOG.md), 요구사항과 결정 ID의 정의는 [요구사항](REQUIREMENTS.md)을 따른다.
+v0.0 개발 환경 구축은 Step 0.10에서 완료했다. 공통 코어의 독립 NUnit·Unity EditMode 실행과 Android 실기기 호출 경로를 확인했다. iOS·Web 빌드는 미검증이다. v0.1의 Step 1.6에서는 Scene의 공유 지형과 계산된 공 중심을 Unity에 전달하는 경로를 구성했다. Step 1.7에서는 SM-S931N 한 대에서 ShortGameTest의 세 시점·터치·코어 연동과 개발 APK 성능 기준선을 확인했다. 다른 기기, 최종 지원 OS·성능 목표(DEC-06)는 후속 검토 대상이다. 아래 표는 각 버전의 완료 기준이며, 단계별 근거는 [개발 기록](DEVELOPMENT_LOG.md), 요구사항과 결정 ID의 정의는 [요구사항](REQUIREMENTS.md)을 따른다.
 
 | 버전 | 개발 범위 | 완료 기준 | 관련 ID |
 | --- | --- | --- | --- |

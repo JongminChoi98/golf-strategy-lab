@@ -2,9 +2,9 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — v0.0 development environment complete. The shared core passed standalone NUnit and Unity EditMode tests on Windows. The Android IL2CPP player ran the same calculation on a Galaxy SM-S931N. iOS and Web builds are unverified. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
+**Project status** — v0.0 development environment complete. The shared core passed standalone NUnit and Unity EditMode tests on Windows. The Android development APK has been verified on a Galaxy SM-S931N in portrait and landscape, including scene integration, touch-driven presets, and frame timing. iOS and Web builds are unverified. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
 
-Open the repository root in Unity Hub with Editor `6000.6.11f1`. The project uses the Universal 3D template with URP 17.6.0. Open `Assets/Scenes/SampleScene.unity` to inspect the default scene. The template's [license notice](docs/UNITY_TEMPLATE_LICENSE.md) covers the bundled template content.
+Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
 Unity and the standalone .NET Standard 2.1 library compile the same [core source](Assets/GolfStrategyLab/Simulation/Core/CoreProbe.cs). A .NET 10 NUnit runner and Unity EditMode compile the same [test fixture](Assets/GolfStrategyLab/Tests/EditMode/CoreProbeTests.cs). The initial calculation checks the toolchains. Golf simulation models are planned for later milestones.
 
@@ -30,16 +30,21 @@ $arguments = @('-batchmode', '-nographics', '-projectPath', '.', '-buildTarget',
 (Start-Process -FilePath $editor -ArgumentList $arguments -Wait -PassThru).ExitCode
 ```
 
-For the device check, use **File → Build Profiles → Android**. Enable **Development Build**, disable **Build App Bundle**, and build the enabled `SampleScene` to `$results\GolfStrategyLab-dev.apk`. Use the existing ARM64/IL2CPP settings and the same development signing key to update `com.golfstrategylab.dev` on the connected USB device.
+For the device check, use **File → Build Profiles → Android** with **Development Build** enabled, **Build App Bundle** disabled and `ShortGameTest` at build index 0. To reproduce the APK from PowerShell, set the output outside the repository and invoke the same Unity build pipeline. Use the existing ARM64/IL2CPP settings and development signing key.
 
 ```powershell
+$env:GSL_APK_OUT = Join-Path $results 'GolfStrategyLab-dev.apk'
+$build = @('-batchmode', '-nographics', '-quit', '-projectPath', '.', '-buildTarget', 'Android',
+    '-executeMethod', 'GolfStrategyLab.Editor.AndroidDevelopmentBuild.Run',
+    '-logFile', ('"{0}\android-build.log"' -f $results))
+if ((Start-Process $editor -ArgumentList $build -Wait -PassThru).ExitCode) { throw 'APK build failed' }
 $adb = Join-Path (Split-Path $editor) 'Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe'
 $androidUser = (& $adb -d shell am get-current-user).Trim()
 & $adb -d install -r --user $androidUser "$results\GolfStrategyLab-dev.apk"
-& $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity
+& $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity --ez gslVerify true
 ```
 
-After the sky and horizon appear, inspect the app's log. A successful development player prints `GSL_CORE_PROBE PASS 2147483647 + 1 = 2147483648`. The [development log](docs/DEVELOPMENT_LOG.md) records the device result and the separate Android startup exception.
+After the overhead terrain and view buttons appear, inspect the app's log for `GSL_CORE_PROBE PASS`. The optional `gslVerify` intent flag enables a scene integration check and one 300-frame timing window after each stable camera or orientation change. The same APK can launch normally without the flag. Device measurements and the Android startup exception are recorded in the [development log](docs/DEVELOPMENT_LOG.md).
 
 ```powershell
 $appPid = (& $adb -d shell pidof -s com.golfstrategylab.dev).Trim()
