@@ -77,6 +77,21 @@
 
 흰 원은 공, 붉은 마름모는 홀이다. 두 외곽 Mesh는 카메라를 향하며 짧은 화면 변이 720 px일 때 폭 20 px, 1080 px일 때 30 px를 목표로 한다. 직교 투영에서는 세로 가시 범위, 원근에서는 각 대상의 카메라 깊이와 수직 FOV로 픽셀당 월드 길이를 구한다. 실제 공의 예상 폭이 목표의 65% 이상이면 공 마커를 숨긴다. 상공에서는 지면 위 5 mm에서 장비를 둘러싸고, 다른 시점에서는 장비 옆·위에 띄운다. 깊이 클립 범위나 뷰포트 밖인 기준점, 가용 영역에 온전히 들어가지 않는 표식은 숨긴다. 표시 계산은 마커 두 개에만 적용된다.
 
+## Step 1.6 Scene 데이터 소유권과 공 중심 전달
+
+[ShortGameSceneContext](../Assets/GolfStrategyLab/Presentation/ShortGameSceneContext.cs)는 ShortGameTest의 Terrain 오브젝트에서 `FlatTestTerrain` 한 개를 소유한다. Mesh·장비·카메라 컴포넌트는 같은 Context에 대한 직렬화된 참조를 받는다. 모델은 Context 인스턴스 초기화 때 준비되므로 소비 컴포넌트 사이의 `Awake` 또는 `OnEnable` 순서를 지정할 필요가 없다. 누락되거나 다른 Scene을 가리키는 참조로 지형에 접근하면 구성 오류가 발생한다. 같은 Scene을 두 번 로드하면 두 Scene은 각각 독립된 모델을 갖는다.
+
+| 담당 | 읽는 값과 수행하는 작업 |
+| --- | --- |
+| TerrainMeshView | 활성화 또는 명시적 재생성 때 공유 지형을 TerrainMeshBuilder에 전달한다. |
+| GolfLandmarksView | 장비 치수와 홀 위치를 표시한다. 마지막으로 전달받은 공 중심을 `double` 튜플로 보관하고 공 Transform을 갱신한다. |
+| ShortGameCamera | 공유 지형의 Bounds·Start·Hole로 프리셋을 맞춘다. 공 중심 변경 알림을 받으면 현재 카메라의 투영과 가용 화면 영역으로 마커만 다시 배치한다. |
+| SceneCoordinates | 코어와 같은 축·미터 단위를 사용하고, Presentation 경계에서 유한한 좌표를 Unity의 `Vector3`로 변환한다. |
+
+계산 결과를 표시하려면 `GolfLandmarksView.SetBallCenter((x, y, z))`에 **공 중심**을 전달한다. Y에는 반지름을 다시 더하거나 지면 높이를 덮어쓰지 않는다. 호출 후 `CurrentBallCenter`에서 원래의 배정밀도 좌표를 읽을 수 있다. NaN·무한대와 표시 범위를 넘는 값은 기존 위치를 바꾸기 전에 거부한다. 지형·장비 루트는 현재 Scene에서 단위 변환과 회전이 없는 기준 Transform이다.
+
+`Terrain.Start`는 지면 출발점이고 `CurrentBallCenter`는 현재 표시할 중심이다. 최초 배치와 명시적 `ResetBallCenter()`는 `GolfEquipmentSpecs.BallCenter(Terrain.Start)`를 사용한다. 컴포넌트 재활성화는 마지막 중심을 다시 표시하고, Scene 재로드는 새 Context와 초기 중심으로 시작한다. 계산된 위치는 Scene 에셋의 샷 상태로 직렬화하지 않는다. 이 전달 경로는 위치 표시에 한정되며 물리 결과의 형식·계산 시점은 v0.2에서 설계한다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |

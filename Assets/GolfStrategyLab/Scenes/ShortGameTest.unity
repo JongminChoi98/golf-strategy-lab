@@ -1163,6 +1163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 16521ccb46bdd3e498f7cf6aabe7d588, type: 3}
   m_Name:
   m_EditorClassIdentifier: GolfStrategyLab.Presentation::GolfStrategyLab.Presentation.ShortGameCamera
+  context: {fileID: 1201172815}
   landmarks: {fileID: 1387298948}
   controls: {fileID: 1634134291}
 --- !u!114 &1153971392
@@ -1287,6 +1288,7 @@ GameObject:
   - component: {fileID: 1201172813}
   - component: {fileID: 1201172812}
   - component: {fileID: 1201172811}
+  - component: {fileID: 1201172815}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -1306,6 +1308,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8792bf5c6ae2be54b8d64265ffe83d0b, type: 3}
   m_Name:
   m_EditorClassIdentifier: GolfStrategyLab.Presentation::GolfStrategyLab.Presentation.TerrainMeshView
+  context: {fileID: 1201172815}
+--- !u!114 &1201172815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1201172810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e862f8f9c1b43baa728952a86abf6fa, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: GolfStrategyLab.Presentation::GolfStrategyLab.Presentation.ShortGameSceneContext
 --- !u!23 &1201172812
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1409,6 +1424,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de6ec7731f6f1914e954ff6358025529, type: 3}
   m_Name:
   m_EditorClassIdentifier: GolfStrategyLab.Presentation::GolfStrategyLab.Presentation.GolfLandmarksView
+  context: {fileID: 1201172815}
   ball: {fileID: 2027295410}
   holeDisc: {fileID: 2142486590}
   flagstick: {fileID: 600347691}

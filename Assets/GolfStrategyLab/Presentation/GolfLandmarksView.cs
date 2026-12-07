@@ -9,6 +9,13 @@ namespace GolfStrategyLab.Presentation
     [ExecuteAlways, DisallowMultipleComponent]
     public sealed class GolfLandmarksView : MonoBehaviour
     {
+        [SerializeField] private ShortGameSceneContext context;
+        public FlatTestTerrain Terrain => ShortGameSceneContext.RequireTerrain(context, this);
+        [NonSerialized] private (double X, double Y, double Z)? currentBallCenter;
+        public (double X, double Y, double Z) CurrentBallCenter =>
+            currentBallCenter ?? GolfEquipmentSpecs.BallCenter(Terrain.Start);
+        internal event Action BallCenterChanged;
+
         [SerializeField] private Transform ball;
         [SerializeField] private Transform holeDisc;
         [SerializeField] private Transform flagstick;
@@ -47,10 +54,8 @@ namespace GolfStrategyLab.Presentation
                 ballMarker == null || holeMarker == null)
                 return;
 
-            var terrain = new FlatTestTerrain();
-            Vector3 hole = ToVector3(terrain.Hole);
+            Vector3 hole = SceneCoordinates.ToVector3(Terrain.Hole);
 
-            ball.localPosition = ToVector3(GolfEquipmentSpecs.BallCenter(terrain.Start));
             ball.localScale = Vector3.one * (float)GolfEquipmentSpecs.BallDiameter;
 
             // The built-in cylinder is one unit across and two units tall.
@@ -61,7 +66,19 @@ namespace GolfStrategyLab.Presentation
             flagstick.localScale = new Vector3(FlagstickDiameter, FlagstickHeight / 2f, FlagstickDiameter);
             flag.localPosition = hole + new Vector3(FlagLength / 2f, FlagstickHeight - FlagHeight / 2f, 0f);
             flag.localScale = new Vector3(FlagLength, FlagHeight, FlagThickness);
+            SetBallCenter(CurrentBallCenter);
         }
+
+        /// <summary>Shows a calculated ball centre in metres, including its supplied height above or below ground.</summary>
+        public void SetBallCenter((double X, double Y, double Z) center)
+        {
+            Vector3 position = SceneCoordinates.ToVector3(center);
+            ball.localPosition = position;
+            currentBallCenter = center;
+            BallCenterChanged?.Invoke();
+        }
+
+        public void ResetBallCenter() => SetBallCenter(GolfEquipmentSpecs.BallCenter(Terrain.Start));
 
         public void ProjectMarkers(Camera lens, bool overhead, Rect visibleArea)
         {
@@ -97,7 +114,5 @@ namespace GolfStrategyLab.Presentation
                 marker.localScale = new Vector3(diameter, 1, diameter);
             }
         }
-        private static Vector3 ToVector3((double X, double Y, double Z) point) =>
-            new Vector3((float)point.X, (float)point.Y, (float)point.Z);
     }
 }

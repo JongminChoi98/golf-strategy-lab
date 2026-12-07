@@ -8,6 +8,8 @@ namespace GolfStrategyLab.Presentation
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class TerrainMeshView : MonoBehaviour
     {
+        [SerializeField] private ShortGameSceneContext context;
+        public FlatTestTerrain Terrain => ShortGameSceneContext.RequireTerrain(context, this);
         [System.NonSerialized] private Mesh ownedMesh;
 
         private void OnEnable() => Rebuild();
@@ -18,7 +20,7 @@ namespace GolfStrategyLab.Presentation
                 return;
 
             Mesh previous = ownedMesh;
-            ownedMesh = TerrainMeshBuilder.Build(new FlatTestTerrain());
+            ownedMesh = TerrainMeshBuilder.Build(Terrain);
             GetComponent<MeshFilter>().sharedMesh = ownedMesh;
             Release(previous);
         }

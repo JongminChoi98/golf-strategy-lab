@@ -142,7 +142,13 @@ namespace GolfStrategyLab.Presentation.Tests
             Mesh lastMesh = null;
             try
             {
+                go.SetActive(false);
+                var context = go.AddComponent<ShortGameSceneContext>();
                 var view = go.AddComponent<TerrainMeshView>();
+                var serialized = new UnityEditor.SerializedObject(view);
+                serialized.FindProperty("context").objectReferenceValue = context;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                go.SetActive(true);
                 var filter = go.GetComponent<MeshFilter>();
                 for (int i = 0; i < 3; i++)
                 {

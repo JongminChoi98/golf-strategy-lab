@@ -30,7 +30,7 @@ namespace GolfStrategyLab.Presentation
                     double x = xs[column];
                     double height = terrain.Sample(x, z).Value.Height;
                     int index = row * xs.Length + column;
-                    vertices[index] = new Vector3((float)x, (float)height, (float)z);
+                    vertices[index] = SceneCoordinates.ToVector3((x, height, z));
                     uv[index] = new Vector2(
                         (float)((x - bounds.MinX) / (bounds.MaxX - bounds.MinX)),
                         (float)((z - bounds.MinZ) / (bounds.MaxZ - bounds.MinZ)));

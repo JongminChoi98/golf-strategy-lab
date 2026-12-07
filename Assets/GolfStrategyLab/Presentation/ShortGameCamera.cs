@@ -12,8 +12,10 @@ namespace GolfStrategyLab.Presentation
     {
         [SerializeField] private GolfLandmarksView landmarks;
         [SerializeField] private CameraPresetControls controls;
-        private readonly FlatTestTerrain terrain = new FlatTestTerrain();
+        [SerializeField] private ShortGameSceneContext context;
+        public FlatTestTerrain Terrain => ShortGameSceneContext.RequireTerrain(context, this);
         private Camera lens;
+        private Rect markerArea;
         private Vector2Int lastSize;
         private Rect lastSafeArea;
         private float lastMarkerPixels;
@@ -23,6 +25,7 @@ namespace GolfStrategyLab.Presentation
         private void OnEnable()
         {
             lens = GetComponent<Camera>();
+            if (landmarks != null) landmarks.BallCenterChanged += RefreshMarkers;
             Select(CameraPreset.Overview);
             RenderPipelineManager.beginCameraRendering += BeforeRender;
         }
@@ -30,6 +33,7 @@ namespace GolfStrategyLab.Presentation
         private void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= BeforeRender;
+            if (landmarks != null) landmarks.BallCenterChanged -= RefreshMarkers;
             if (lens != null) lens.ResetAspect();
         }
 
@@ -69,9 +73,10 @@ namespace GolfStrategyLab.Presentation
 
             float aspect = (float)lastSize.x / lastSize.y;
             lens.aspect = aspect;
+            var terrain = Terrain;
             var b = terrain.Bounds;
-            var start = Point(terrain.Start);
-            var hole = Point(terrain.Hole);
+            var start = SceneCoordinates.ToVector3(terrain.Start);
+            var hole = SceneCoordinates.ToVector3(terrain.Hole);
             Vector3 forward = (hole - start).normalized;
             float width = (float)(b.MaxX - b.MinX);
             float length = (float)(b.MaxZ - b.MinZ);
@@ -79,8 +84,8 @@ namespace GolfStrategyLab.Presentation
             switch (Selected)
             {
                 case CameraPreset.Overview:
-                    Vector3 middle = new Vector3((float)((b.MinX + b.MaxX) / 2), start.y,
-                        (float)((b.MinZ + b.MaxZ) / 2));
+                    Vector3 middle = SceneCoordinates.ToVector3(((b.MinX + b.MaxX) / 2, terrain.Start.Y,
+                        (b.MinZ + b.MaxZ) / 2));
                     transform.SetPositionAndRotation(middle + Vector3.up * length, Quaternion.Euler(90, 0, 0));
                     Frame(width / 2, length / 2);
                     break;
@@ -99,11 +104,8 @@ namespace GolfStrategyLab.Presentation
                 default:
                     throw new ArgumentOutOfRangeException(nameof(Selected));
             }
-            if (landmarks != null)
-            {
-                lastMarkerPixels = landmarks.MarkerDiameterPixels;
-                landmarks.ProjectMarkers(lens, Selected == CameraPreset.Overview, content);
-            }
+            markerArea = content;
+            RefreshMarkers();
 
             void Frame(float halfWidth, float halfHeight)
             {
@@ -115,7 +117,11 @@ namespace GolfStrategyLab.Presentation
             }
         }
 
-        private static Vector3 Point((double X, double Y, double Z) p) =>
-            new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+        private void RefreshMarkers()
+        {
+            if (landmarks == null || markerArea.width <= 0 || markerArea.height <= 0) return;
+            lastMarkerPixels = landmarks.MarkerDiameterPixels;
+            landmarks.ProjectMarkers(lens, Selected == CameraPreset.Overview, markerArea);
+        }
     }
 }
