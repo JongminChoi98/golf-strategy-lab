@@ -2,7 +2,7 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — v0.0 development environment complete. The shared core passed standalone NUnit and Unity EditMode tests on Windows. The Android development APK has been verified on a Galaxy SM-S931N in portrait and landscape, including scene integration, touch-driven presets, and frame timing. iOS and Web builds are unverified. The first planned release is the **Short Game Simulator** for amateur golfers on Android and iOS.
+**Project status** — v0.1 development baseline complete. The static short-game scene, three camera presets, and core-to-view integration passed 46 standalone NUnit tests and 80 Unity tests. The Android development player was verified on one Galaxy SM-S931N with ADB touch input. Shot dynamics start with v0.2. iOS, Web, 60 FPS and user-operated touch are unverified. See the [baseline review and known issues](docs/DEVELOPMENT_LOG.md#v01-baseline).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
@@ -18,19 +18,19 @@ dotnet build dotnet/Simulation.Core/Simulation.Core.csproj -c Release
 dotnet test dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj -c Release
 ```
 
-For Unity, run `GolfStrategyLab.Simulation.Core.Tests` in the EditMode Test Runner, or close the project in the Editor and run the batch equivalent. The result XML lists each test and its outcome.
+For the full Unity regression, select the shared and presentation test assemblies, or close the project and run this batch command with a graphics device. The result XML lists each test and its outcome.
 
 ```powershell
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe'
 $results = Join-Path $env:TEMP 'GolfStrategyLab-checks'
 New-Item -ItemType Directory -Force -Path $results | Out-Null
-$arguments = @('-batchmode', '-nographics', '-projectPath', '.', '-buildTarget', 'Android',
-    '-runTests', '-testPlatform', 'EditMode', '-assemblyNames', 'GolfStrategyLab.Simulation.Core.Tests',
+$arguments = @('-batchmode', '-force-d3d11', '-projectPath', '.', '-buildTarget', 'Android',
+    '-runTests', '-testPlatform', 'EditMode', '-assemblyNames', 'GolfStrategyLab.Simulation.Core.Tests;GolfStrategyLab.Presentation.Tests',
     '-testResults', ('"{0}\editmode.xml"' -f $results), '-logFile', ('"{0}\editmode.log"' -f $results))
 (Start-Process -FilePath $editor -ArgumentList $arguments -Wait -PassThru).ExitCode
 ```
 
-For the device check, use **File → Build Profiles → Android** with **Development Build** enabled, **Build App Bundle** disabled and `ShortGameTest` at build index 0. To reproduce the APK from PowerShell, set the output outside the repository and invoke the same Unity build pipeline. Use the existing ARM64/IL2CPP settings and development signing key.
+For the device check, use **File → Build Profiles → Android** with **Development Build** enabled, **Build App Bundle** disabled and `ShortGameTest` at build index 0. To reproduce the APK from PowerShell, set an absolute .apk output path in a direct external directory (without links or junctions) and invoke the same Unity build pipeline. Use the existing ARM64/IL2CPP settings and development signing key.
 
 ```powershell
 $env:GSL_APK_OUT = Join-Path $results 'GolfStrategyLab-dev.apk'

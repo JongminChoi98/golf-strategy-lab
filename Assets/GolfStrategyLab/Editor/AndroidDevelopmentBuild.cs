@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -11,11 +12,9 @@ namespace GolfStrategyLab.Editor
     {
         public static void Run()
         {
-            string output = Environment.GetEnvironmentVariable("GSL_APK_OUT");
+            string output = ValidateOutputPath(Environment.GetEnvironmentVariable("GSL_APK_OUT"),
+                Path.GetDirectoryName(Application.dataPath));
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-            if (string.IsNullOrWhiteSpace(output) || !System.IO.Path.IsPathRooted(output) ||
-                !output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
-                throw new BuildFailedException("Set GSL_APK_OUT to an absolute APK path outside the repository.");
             var target = NamedBuildTarget.Android;
             if (scenes.FirstOrDefault() != "Assets/GolfStrategyLab/Scenes/ShortGameTest.unity" ||
                 PlayerSettings.productName != "Golf Strategy Lab" ||
@@ -47,6 +46,29 @@ namespace GolfStrategyLab.Editor
                 EditorUserBuildSettings.buildAppBundle = bundle;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject = export;
             }
+        }
+
+        internal static string ValidateOutputPath(string output, string projectRoot)
+        {
+            const string message = "Set GSL_APK_OUT to an absolute APK path outside the project.";
+            if (string.IsNullOrWhiteSpace(output) || !Path.IsPathFullyQualified(output) ||
+                !string.Equals(Path.GetExtension(output), ".apk", StringComparison.OrdinalIgnoreCase))
+                throw new BuildFailedException(message);
+
+            string file = Path.GetFullPath(output);
+            string root = Path.GetFullPath(projectRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (file.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                file.StartsWith(@"\\?\", StringComparison.Ordinal) || file.StartsWith(@"\\.\", StringComparison.Ordinal))
+                throw new BuildFailedException(message);
+
+            // A link/junction can redirect an apparently external destination into this checkout.
+            for (string path = file; path != null; path = Path.GetDirectoryName(path))
+            {
+                if ((Directory.Exists(path) || File.Exists(path)) &&
+                    (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new BuildFailedException("Use a direct output path without a link or junction.");
+            }
+            return file;
         }
     }
 }
