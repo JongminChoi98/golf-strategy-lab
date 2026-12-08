@@ -23,7 +23,11 @@ namespace GolfStrategyLab.Simulation.Core
     public static class BounceModel
     {
         public static BounceResult ToGroundEntry(BallState firstContact, double groundHeight, BounceParameters parameters,
-                                                 AerodynamicFlight flight, double stepSize)
+                                                 AerodynamicFlight flight, double stepSize) =>
+            ToGroundEntry(firstContact, groundHeight, parameters, flight, stepSize, null);
+
+        internal static BounceResult ToGroundEntry(BallState firstContact, double groundHeight, BounceParameters parameters,
+                                                  AerodynamicFlight flight, double stepSize, Func<BallState, BallState> nextContact)
         {
             if (parameters == null)
                 throw new ArgumentNullException(nameof(parameters));
@@ -55,7 +59,8 @@ namespace GolfStrategyLab.Simulation.Core
                 if (impacts.Count >= parameters.MaxImpacts)
                     throw new InvalidOperationException("Impact limit reached before ground entry.");
 
-                incoming = flight.FirstGroundContact(outgoing, groundHeight, stepSize).State;
+                incoming = nextContact == null ? flight.FirstGroundContact(outgoing, groundHeight, stepSize).State
+                                               : nextContact(outgoing);
                 if (incoming.Time <= outgoing.Time || incoming.Velocity.Y >= 0)
                     throw new ArithmeticException("Rebound did not reach a later descending contact.");
             }

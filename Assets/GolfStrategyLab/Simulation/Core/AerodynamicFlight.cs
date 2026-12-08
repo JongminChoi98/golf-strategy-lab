@@ -65,6 +65,10 @@ namespace GolfStrategyLab.Simulation.Core
 
         public (double ElapsedTime, BallState State, int AccelerationEvaluations) FirstGroundContact(
             BallState initial, double groundHeight, double stepSize) =>
-            PlaneContact.Find(initial, groundHeight + GolfEquipmentSpecs.BallRadius, stepSize, acceleration);
+            FirstGroundContact(initial, groundHeight, stepSize, null);
+
+        internal (double ElapsedTime, BallState State, int AccelerationEvaluations) FirstGroundContact(
+            BallState initial, double groundHeight, double stepSize, Action<BallState> accepted) =>
+            PlaneContact.Find(initial, groundHeight + GolfEquipmentSpecs.BallRadius, stepSize, acceleration, accepted);
     }
 }

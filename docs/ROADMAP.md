@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-**v0.2 진행 중 · Step 2.8 완료.** 기존 지면 모델에서 순수 구름·무회전 퍼팅을 최종 정지까지 계산하고 1·3·5·10 m 합성 사례를 검산했다(GSL-F04). 화면 재생·실제 그린 보정은 후속 범위다. DEC-02는 부분 설계 상태이며 홀 판정·후속 타수의 DEC-04는 미결정이다. [Step 2.8 검증 기록](DEVELOPMENT_LOG.md#step-2-8)
+**v0.2 진행 중 · Step 2.9 완료.** 어프로치와 퍼팅을 같은 결과 계약으로 계산하고 Summary·Trajectory의 물리 결과 일치, 테스트 지형 이탈, 재생용 표본과 계산 비용을 검증했다(GSL-F04, GSL-Q01, GSL-Q04). Unity 화면 재생과 실측 검증은 후속 범위다. DEC-02는 부분 설계, DEC-03·DEC-04는 미결정이다. [Step 2.9 검증 기록](DEVELOPMENT_LOG.md#step-2-9)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
 

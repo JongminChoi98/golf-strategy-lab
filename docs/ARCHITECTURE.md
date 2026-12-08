@@ -216,6 +216,28 @@ Penner는 수평 그린에서 구름 감속도를 일정하게 근사했고, 착
 
 합성 비교에는 `GroundMotionParameters.DevelopmentL0`의 미끄러짐 마찰계수 0.25, 구름 감속도 0.60 m/s², 수직축 각감속도 20 rad/s²를 사용한다. Penner의 수평면 분석은 순수 구름과 일정 감속을 가정한다. 여기서 두 회전 조건은 지면 접촉 시점의 비교 입력이며, 퍼터 로프트·임팩트·초기 공중 구간·미세 바운스는 예측 범위 밖이다. 실제 그린 스피드와 Stimpmeter 측정값의 대응은 추후 보정 대상으로 남긴다. DEC-02는 부분 설계 상태다. 정지 위치는 운동 결과이며 홀 좌표와 일치해도 타수나 홀아웃 이벤트를 생성하지 않는다. 홀 포획·립아웃·통과와 후속 타수는 DEC-04에서 검토한다. [Penner, The physics of putting](https://doi.org/10.1139/p01-137)
 
+<a id="single-shot"></a>
+
+## v0.2 Step 2.9 단일 샷 통합
+
+[ShotSimulator](../Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs)는 재사용 가능한 코어 객체다. 불변 `ShotSettings`로 공기역학·충돌·지면 운동 파라미터와 비행 간격(s)을 전달한다. 생성할 때 무한 평면의 높이(m) 또는 Scene과 공유할 `FlatTestTerrain` 인스턴스를 선택한다. 기록 모드와 수집 상태는 호출마다 독립적이다.
+
+| 진입점 | 모델 호출과 이벤트 |
+| --- | --- |
+| `Simulate(initial, mode)` | 공 중심의 `BallState`에서 시작한다. 발사 속도는 기존 `LaunchVelocity`로 생성할 수 있다. 비행이 필요하면 `AerodynamicFlight`로 최초 접촉을 구한 뒤 `BounceModel`이 `ImpactModel`의 충돌 응답과 후속 비행을 반복한다. `GroundMotionModel.ToRest`가 지면 진입 이후를 계산한다. |
+| 지면에 이미 접촉한 초기 상태 | vy = 0이면 바로 지면 모델을 사용한다. 하향 접촉이면 초기 시각에 실제 충돌을 기록하고, 상승 출발이면 이후의 하강 접촉을 찾는다. |
+| `Putt(groundStart, speed, heading, spin, mode)` | 지면 출발점·속력·방향·회전 조건을 `PuttingModel`에 전달한다. 공통 지면 결과를 사용하며 최초 접촉은 null, 캐리·가속도 평가 횟수·충돌 수는 0이다. |
+
+[ShotResult](../Assets/GolfStrategyLab/Simulation/Core/ShotResult.cs)는 초기 상태, 최초 접촉(시각은 `FirstContact.Value.Time`), 읽기 전용 충돌 이력(`Impacts.Count`), 지면 진입·구름 진입·병진 정지·최종 정지, 지면 해석 결과와 총 경과 시간을 제공한다. 모든 상태는 코어 누적 시각(s)을 사용하며 `ElapsedTime`은 최종 시각에서 초기 시각을 뺀 값이다. 캐리는 시작→최초 접촉, 런은 최초 접촉→정지의 **수평 변위 벡터**다. 퍼팅·지면 출발의 런은 시작→정지다. `CarryDistance`는 캐리 벡터의 크기, `TotalDisplacement`는 발사→정지의 XZ 변위다. 구간별 길이 합산이나 곡선 경로 길이와 구별한다.
+
+결과는 설정·평면 높이·기록 모드·실제 RK4 구간 수에서 집계한 가속도 평가 횟수(접촉 정밀화 포함)를 보존한다. 공기력과 충돌 설정은 비행·충돌 경로에서만 사용된다. 샷 예측 근거 등급은 개발 가정 L0이며 기존 장비 규격의 출처는 [공·홀 규격](#공홀-규격과-위치-표시)에서 별도로 관리한다. 유효하지 않은 입력·시각 정체·계산 한도 초과는 기존 모델의 예외로 전달한다. 성공한 계산에서만 정지 상태를 반환한다.
+
+**기록 및 시간 계약.** Summary는 주요 이벤트와 해석적 지면 결과를 보존하고 `Segments`는 비어 있다. Trajectory는 같은 계산에서 [ShotSegment](../Assets/GolfStrategyLab/Simulation/Core/ShotSegment.cs)를 보존한다. 최초 비행은 Flight, 각 재비행은 개별 Bounce다. 두 종류 모두 적분 시작, 채택된 간격 끝, 정밀화된 접촉 상태만 기록한다. 지면을 넘어간 시험 끝점·이분 탐색 표본은 버린다. Sliding·Rolling·SpinOnly는 양의 시간이 있을 때만 경계 표본 2개로 나타내며, 내부 시각은 `GroundMotionResult.Evaluate`로 계산한다. 마지막 Rest는 최종 정지 표본 1개다. 전체 표본 수는 각 구간의 저장 표본 수 합계로, 인접 구간의 경계 표본을 각각 센다.
+
+`EvaluateForPlayback(time)`은 Trajectory의 **누적 시각**을 받는다. 구간은 [시작, 끝)이며 공유 경계에서는 다음 구간의 시작 상태를 선택한다. 각 충돌의 Before·After는 같은 시각과 좌표의 별도 이벤트 상태다. 마지막 충돌 뒤에는 미세 바운스를 생략한 GroundEntry가 재생에 쓰인다. 공중에서는 한 구간 안에서만 저장 표본 사이의 위치·속도를 선형 보간한다. 정지 시각 이후는 FinalStop, 초기보다 이른 시각과 비유한 시각은 예외다. 재생용 보간은 적분이나 경계 판정에 쓰이지 않는다.
+
+**지형 계약.** Scene 지형 사용 시 출발 XZ는 닫힌 Bounds 안에 있어야 하며 계산 평면은 해당 GroundHeight다. 초기·최초 접촉·지면 진입·최종 XZ의 Surface는 코어 Sample로 조회한다. 지형 미사용·범위 밖 또는 해당 이벤트 부재 시 표면값은 null이다. `RestOnInfinitePlane`은 지형 미지정, `RestWithinTestTerrain`은 검사 범위 내, `PathLeftTestTerrain`은 경로 중 하나라도 밖인 경우다. 두 모드 모두 공중의 실제 채택 표본을 확인한다. 지면은 직선 구름의 양 끝과 미끄러짐 X·Z 각각의 속도가 0이 되는 내부 극값까지 검사한다. 밖으로 나갔다 돌아와도 이탈 상태를 유지하고 무한 평면의 개발 계산은 끝까지 보존한다. 공중 표본 사이의 모든 연속 경계 교차는 보장하지 않는다. 경계 충돌·OB·벌타·표면별 계수·홀 판정은 이 상태에 부여하지 않는다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |

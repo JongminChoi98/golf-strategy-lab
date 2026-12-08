@@ -8,7 +8,8 @@ namespace GolfStrategyLab.Simulation.Core
         private const int MaxBisections = 64;
 
         internal static (double ElapsedTime, BallState State, int AccelerationEvaluations) Find(
-            BallState initial, double planeY, double stepSize, Func<BallState, Vector3d> acceleration)
+            BallState initial, double planeY, double stepSize, Func<BallState, Vector3d> acceleration,
+            Action<BallState> accepted = null)
         {
             RungeKutta4.ValidateStepSize(stepSize);
             if (!double.IsFinite(planeY))
@@ -18,6 +19,7 @@ namespace GolfStrategyLab.Simulation.Core
             if (IsAtOrBelowPlane(initial, planeY))
                 return (0, initial, 0);
 
+            accepted?.Invoke(initial);
             var start = initial;
             int evaluations = 0;
             double elapsed = 0;
@@ -27,7 +29,12 @@ namespace GolfStrategyLab.Simulation.Core
                 var end = RungeKutta4.Step(start, next - elapsed, initial.Time + next, acceleration);
                 evaluations += 4;
                 if (IsAtOrBelowPlane(end, planeY))
-                    return RefineContact(initial.Time, planeY, start, end, elapsed, next, acceleration, evaluations);
+                {
+                    var hit = RefineContact(initial.Time, planeY, start, end, elapsed, next, acceleration, evaluations);
+                    accepted?.Invoke(hit.State);
+                    return hit;
+                }
+                accepted?.Invoke(end);
                 elapsed = next;
                 start = end;
             }
@@ -36,9 +43,9 @@ namespace GolfStrategyLab.Simulation.Core
 
         private static bool IsAtOrBelowPlane(BallState state, double planeY) => state.Position.Y <= planeY && state.Velocity.Y <= 0;
 
-        private static (double, BallState, int) RefineContact(double initialTime, double contactY, BallState start,
-                                                         BallState end, double startElapsed, double upper,
-                                                         Func<BallState, Vector3d> acceleration, int evaluations)
+        private static (double ElapsedTime, BallState State, int AccelerationEvaluations) RefineContact(
+            double initialTime, double contactY, BallState start, BallState end, double startElapsed, double upper,
+            Func<BallState, Vector3d> acceleration, int evaluations)
         {
             double lower = startElapsed;
             for (int i = 0; end.Position.Y != contactY && upper - lower > TimeTolerance; i++)

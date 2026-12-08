@@ -65,7 +65,7 @@ namespace GolfStrategyLab.Simulation.Core
             var endV = v + slideDeltaV;
             endV = new Vector3d(Roundoff(endV.X, v.X, slideDeltaV.X) ? 0 : endV.X, 0,
                                 Roundoff(endV.Z, v.Z, slideDeltaV.Z) ? 0 : endV.Z);
-            SlideDisplacement = (v + slideDeltaV * 0.5) * SlideDuration;
+            SlideDisplacement = SlideOffset(slideDeltaV, SlideDuration);
             RollingEntry = new BallState(Advance(initial.Time, SlideDuration), initial.Position + SlideDisplacement,
                                          endV, GroundMotionModel.RollingSpin(endV, VerticalSpin(SlideDuration)));
 
@@ -98,7 +98,7 @@ namespace GolfStrategyLab.Simulation.Core
                 double fraction = elapsedTime / SlideDuration;
                 var dv = slideDeltaV * fraction;
                 var w = Initial.AngularVelocity + slideDeltaOmega * fraction;
-                return new BallState(time, Initial.Position + (Initial.Velocity + dv * 0.5) * elapsedTime,
+                return new BallState(time, Initial.Position + SlideOffset(dv, elapsedTime),
                                      Initial.Velocity + dv, new Vector3d(w.X, wy, w.Z));
             }
 
@@ -114,6 +114,18 @@ namespace GolfStrategyLab.Simulation.Core
 
             RequireProgress(TranslationStop.Time, time, elapsedTime - TranslationDuration);
             return new BallState(time, TranslationStop.Position, Vector3d.Zero, new Vector3d(0, wy, 0));
+        }
+
+        private Vector3d SlideOffset(Vector3d dv, double elapsed) => (Initial.Velocity + dv * 0.5) * elapsed;
+
+        // During sliding each component of velocity is affine in elapsed time.
+        internal Vector3d? SlideTurningPoint(bool xAxis)
+        {
+            double dv = xAxis ? slideDeltaV.X : slideDeltaV.Z;
+            if (dv == 0) return null;
+            double fraction = -(xAxis ? Initial.Velocity.X : Initial.Velocity.Z) / dv;
+            if (fraction <= 0 || fraction >= 1) return null;
+            return Initial.Position + SlideOffset(slideDeltaV * fraction, SlideDuration * fraction);
         }
 
         private double VerticalSpin(double elapsed) => elapsed >= spinDuration ? 0 :
