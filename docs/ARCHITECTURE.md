@@ -104,6 +104,20 @@
 
 계산 좌표는 미터 단위 double로 코어와 표시 계층 사이를 이동한다. ShortGameSceneContext가 Scene의 지형을 소유하고 세 View가 같은 객체를 참조한다. 현재 중심은 원래 정밀도로 보관하며 SceneCoordinates에서 Unity Vector3로 좁힌다. 위치 변경은 마커 투영을 갱신하고, 카메라·UI 변경은 계산 좌표에 쓰지 않는다. 두 실행 환경의 코어 DLL 참조, 공통 테스트, Scene 재로드 및 ADB 실기기 검사로 이 경계를 검증했다. 실제 물리 입력과 결과 형식은 DEC-02 이후 설계 대상이다.
 
+## v0.2 Step 2.2 운동 상태와 초기 발사 속도
+
+| 코어 타입 | 책임과 단위 |
+| --- | --- |
+| [Vector3d](../Assets/GolfStrategyLab/Simulation/Core/Vector3d.cs) | 세 `double` 성분을 보존하는 읽기 전용 값이다. 단위는 사용하는 필드가 정한다. 영벡터, 덧셈·뺄셈, 스칼라 곱, 길이와 길이 제곱을 제공한다. `IsFinite`는 세 성분이 모두 유한한지 검사한다. |
+| [BallState](../Assets/GolfStrategyLab/Simulation/Core/BallState.cs) | 한 시점의 불변 상태다. `Time`은 발사 후 경과 시간(s), `Position`은 공 중심(m), `Velocity`는 선속도(m/s), `AngularVelocity`는 각속도(rad/s)다. 생성 시 시간이 유한하고 0 이상인지, 각 벡터가 유한한지 검사한다. |
+| [LaunchVelocity](../Assets/GolfStrategyLab/Simulation/Core/LaunchVelocity.cs) | `FromAngles(speed, elevation, heading)`는 속력과 두 각도를 선속도 벡터(m/s)로 변환한다. 위치·시간·각속도를 결정할 책임은 호출자에게 있다. |
+
+발사 위치는 지면 출발점 `Terrain.Start`에서 `GolfEquipmentSpecs.BallCenter`로 구한 중심을 사용한다. 최초 평지에서 지면의 Y는 0 m이고 중심의 Y는 0.021335 m다. 이미 중심인 좌표는 그대로 상태에 전달한다. 질량과 반지름의 단일 출처는 기존 `GolfEquipmentSpecs`다.
+
+속력 s는 유한한 0 이상의 m/s 값이다. 수직 발사각 θ는 수평면에서 위쪽이 양수이며 유효 범위는 [−π/2, +π/2] rad이다. 수평 방향 φ는 +Z에서 +X를 향할 때 양수이며 모든 유한한 라디안 값을 허용한다. 수평 속력 h = s cos θ에서 `(vx, vy, vz) = (h sin φ, s sin θ, h cos φ)`를 구한다. 정확히 수직인 양 끝값에서는 수평 성분을 0으로 둔다. 예를 들어 (15 m/s, π/6, 0)은 (0, 7.5, 12.990381…) m/s가 된다. 상태와 발사 변환의 유효 범위를 벗어난 인수에는 `ArgumentOutOfRangeException`을 반환 경로 대신 발생시킨다.
+
+이 변환은 좌표계의 기하학적 정의다. 예시 입력은 검산용이며 실제 샷 측정값이나 보정 계수가 아니다. 각속도 벡터의 회전 방향, 공기역학적 부호 규약과 비행·충돌·구름 모델은 해당 물리 모델 설계에서 결정한다(DEC-02).
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |
