@@ -4,6 +4,9 @@ namespace GolfStrategyLab.Simulation.Core
 {
     public static class GroundMotionModel
     {
+        internal static Vector3d RollingSpin(Vector3d velocity, double wy) =>
+            new Vector3d(velocity.Z / GolfEquipmentSpecs.BallRadius, wy, -velocity.X / GolfEquipmentSpecs.BallRadius);
+
         public static GroundMotionResult ToRest(BallState initial, double groundHeight, GroundMotionParameters parameters)
         {
             if (parameters == null)
@@ -64,7 +67,7 @@ namespace GolfStrategyLab.Simulation.Core
                                 Roundoff(endV.Z, v.Z, slideDeltaV.Z) ? 0 : endV.Z);
             SlideDisplacement = (v + slideDeltaV * 0.5) * SlideDuration;
             RollingEntry = new BallState(Advance(initial.Time, SlideDuration), initial.Position + SlideDisplacement,
-                                         endV, RollingSpin(endV, VerticalSpin(SlideDuration)));
+                                         endV, GroundMotionModel.RollingSpin(endV, VerticalSpin(SlideDuration)));
 
             RollDuration = Duration(endV.Length, parameters.RollingDeceleration);
             TranslationDuration = Advance(SlideDuration, RollDuration);
@@ -106,7 +109,7 @@ namespace GolfStrategyLab.Simulation.Core
                 double remaining = Math.Max(0, 1 - t / RollDuration);
                 var v = RollingEntry.Velocity * remaining;
                 var displacement = RollingEntry.Velocity * (0.5 * (1 + remaining) * t);
-                return new BallState(time, RollingEntry.Position + displacement, v, RollingSpin(v, wy));
+                return new BallState(time, RollingEntry.Position + displacement, v, GroundMotionModel.RollingSpin(v, wy));
             }
 
             RequireProgress(TranslationStop.Time, time, elapsedTime - TranslationDuration);
@@ -115,9 +118,6 @@ namespace GolfStrategyLab.Simulation.Core
 
         private double VerticalSpin(double elapsed) => elapsed >= spinDuration ? 0 :
             Initial.AngularVelocity.Y * (1 - elapsed / spinDuration);
-
-        private static Vector3d RollingSpin(Vector3d velocity, double wy) =>
-            new Vector3d(velocity.Z / Radius, wy, -velocity.X / Radius);
 
         private static bool Roundoff(double difference, double a, double b) =>
             Math.Abs(difference) <= RelativeRoundoff * Math.Max(Math.Abs(a), Math.Abs(b));

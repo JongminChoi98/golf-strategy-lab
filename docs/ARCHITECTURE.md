@@ -206,6 +206,16 @@ vy′ ≤ 임계값이면 마지막 충돌 직후 상태에서 수직 속도만 
 
 Penner는 수평 그린에서 구름 감속도를 일정하게 근사했고, 착지 후 이동 연구에서는 바운스와 이어지는 구름을 함께 다뤘다. 본 구현의 미끄러짐 식은 균질 구의 병진·회전 운동방정식에서 얻었으며, 개발 파라미터는 해당 연구 데이터에 피팅하지 않았다. 공기력·경사·잔디 변형·홀 상호작용은 지면 모델 범위 밖이며 지면 종류별 계수와 실측 예측 오차는 미정이다. [The physics of putting](https://doi.org/10.1139/p01-137) · [The run of a golf ball](https://doi.org/10.1139/p02-035)
 
+<a id="level-putting"></a>
+
+## v0.2 Step 2.8 수평면 퍼팅
+
+[PuttingModel.ToRest](../Assets/GolfStrategyLab/Simulation/Core/PuttingModel.cs)는 지면 출발점 (X, Y, Z) m, 초기 볼 속력(m/s), 수평 방향(rad), 초기 회전 조건, `GroundMotionParameters`를 받는다. `GolfEquipmentSpecs.BallCenter`로 공 중심을 지면보다 반지름만큼 높이고, `LaunchVelocity.FromAngles(speed, 0, heading)`로 수직 속도가 0인 수평 속도를 구한다. 방향 0은 +Z, 양의 방향은 +X 쪽이며 음의 방향도 허용한다. 속력은 유한한 0 이상, 방향과 출발점은 유한해야 한다.
+
+호출자는 `PuttingSpin.PureRolling` 또는 `PuttingSpin.NoSpin`을 명시한다. 전자는 기존 지면 모델의 구름 규약 ω = (vz/r, 0, −vx/r)을 사용한다. 후자는 ω = 0에서 시작해 양의 속력이면 먼저 미끄러진다. 초기 시각은 0 s다. 이렇게 만든 상태와 **원래 지면 높이**를 `GroundMotionModel.ToRest`에 전달한다. 결과는 기존 `GroundMotionResult`이며 `Initial`, `SlideDuration`, `SlideDisplacement`, `RollingEntry`, `FinalStop`, `TotalDuration`, `Evaluate(t)`를 그대로 사용한다. [지면 운동 계약](#ground-motion)
+
+합성 비교에는 `GroundMotionParameters.DevelopmentL0`의 미끄러짐 마찰계수 0.25, 구름 감속도 0.60 m/s², 수직축 각감속도 20 rad/s²를 사용한다. Penner의 수평면 분석은 순수 구름과 일정 감속을 가정한다. 여기서 두 회전 조건은 지면 접촉 시점의 비교 입력이며, 퍼터 로프트·임팩트·초기 공중 구간·미세 바운스는 예측 범위 밖이다. 실제 그린 스피드와 Stimpmeter 측정값의 대응은 추후 보정 대상으로 남긴다. DEC-02는 부분 설계 상태다. 정지 위치는 운동 결과이며 홀 좌표와 일치해도 타수나 홀아웃 이벤트를 생성하지 않는다. 홀 포획·립아웃·통과와 후속 타수는 DEC-04에서 검토한다. [Penner, The physics of putting](https://doi.org/10.1139/p01-137)
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |
