@@ -19,6 +19,8 @@
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/AerodynamicComparisonTests.cs" Link="AerodynamicComparisonTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/ImpactModelTests.cs" Link="ImpactModelTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/BounceModelTests.cs" Link="BounceModelTests.cs" />
+    <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/GroundMotionTests.cs" Link="GroundMotionTests.cs" />
+    <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/GroundMotionShotTests.cs" Link="GroundMotionShotTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />

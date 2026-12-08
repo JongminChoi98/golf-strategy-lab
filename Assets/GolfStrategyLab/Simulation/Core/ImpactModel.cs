@@ -28,7 +28,7 @@ namespace GolfStrategyLab.Simulation.Core
         private const double Mass = GolfEquipmentSpecs.BallMass;
         private const double Radius = GolfEquipmentSpecs.BallRadius;
         public const double MomentOfInertia = BounceParameters.InertiaFactor * Mass * Radius * Radius;
-        private static readonly Vector3d ContactArm = new Vector3d(0, -Radius, 0);
+        internal static readonly Vector3d ContactArm = new Vector3d(0, -Radius, 0);
 
         internal static void ValidateContact(BallState state, double groundHeight)
         {
@@ -65,7 +65,7 @@ namespace GolfStrategyLab.Simulation.Core
             return new ImpactResult(before, after, normal, tangent, slip, ContactSlip(after));
         }
 
-        private static Vector3d ContactSlip(BallState state)
+        internal static Vector3d ContactSlip(BallState state)
         {
             var v = state.Velocity + Vector3d.Cross(state.AngularVelocity, ContactArm);
             var slip = new Vector3d(v.X, 0, v.Z);
