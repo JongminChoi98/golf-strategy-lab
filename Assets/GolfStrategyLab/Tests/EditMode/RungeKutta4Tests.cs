@@ -49,6 +49,31 @@ namespace GolfStrategyLab.Simulation.Tests
             Assert.That(result.AngularVelocity, Is.EqualTo(Spin));
         }
 
+        [TestCase(0, 0.9, 0.3, 3)]
+        [TestCase(7, 0.9, 0.3, 3)]
+        [TestCase(0, 0.90000000000001, 0.3, 4)]
+        [TestCase(0, 1e-18, 0.3, 1)]
+        [TestCase(0, 30000, 0.3, RungeKutta4.MaxSteps)]
+        [TestCase(0, 29000, 0.29, RungeKutta4.MaxSteps)]
+        public void LastIntervalUsesRequestedEndpoint(double start, double duration, double step, int steps)
+        {
+            var initial = new BallState(start, Vector3d.Zero, new Vector3d(1, 0, 0), Spin);
+            int calls = 0;
+            var end = RungeKutta4.Integrate(initial, duration, step, s => { calls++; return Vector3d.Zero; });
+            Assert.That(calls, Is.EqualTo(4 * steps));
+            Assert.That(end.Time, Is.EqualTo(start + duration));
+            Assert.That(end.Position.X, Is.EqualTo(duration).Within(duration * 1e-12));
+        }
+
+        [Test]
+        public void OneUlpBeyondAnExactGridStillHonoursProgressAndStepLimits()
+        {
+            double pastOne = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(1d) + 1);
+            Assert.Throws<ArithmeticException>(() => RungeKutta4.Integrate(default, pastOne, 1, Gravity));
+            double pastLimit = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(RungeKutta4.MaxSteps) + 1);
+            Assert.Throws<InvalidOperationException>(() => RungeKutta4.Integrate(default, pastLimit, 1, Gravity));
+        }
+
         [TestCase(0.04)]
         [TestCase(0.02)]
         [TestCase(0.01)]

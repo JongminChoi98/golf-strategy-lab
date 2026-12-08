@@ -15,14 +15,15 @@ namespace GolfStrategyLab.Simulation.Core
                 throw new ArgumentNullException(nameof(acceleration));
             if (!double.IsFinite(elapsedTime) || elapsedTime < 0)
                 throw new ArgumentOutOfRangeException(nameof(elapsedTime));
-            if (elapsedTime > MaxSteps * stepSize)
+            if (!ReachesEndpoint(MaxSteps, stepSize, MaxSteps * stepSize, elapsedTime))
                 throw new InvalidOperationException("Integration exceeds the step limit.");
 
             var state = initial;
             double elapsed = 0;
             for (int i = 1; elapsed < elapsedTime && i <= MaxSteps; i++)
             {
-                double next = Math.Min(i * stepSize, elapsedTime);
+                double gridTime = i * stepSize;
+                double next = ReachesEndpoint(i, stepSize, gridTime, elapsedTime) ? elapsedTime : gridTime;
                 state = Step(state, next - elapsed, initial.Time + next, acceleration);
                 elapsed = next;
             }
@@ -30,6 +31,15 @@ namespace GolfStrategyLab.Simulation.Core
             if (elapsed < elapsedTime)
                 throw new InvalidOperationException("Integration did not reach the requested time.");
             return state;
+        }
+
+        // Both times are nonnegative. A product can round one representable value below
+        // the requested endpoint (e.g. 3 * 0.3). Integrate the full remaining duration.
+        private static bool ReachesEndpoint(int steps, double stepSize, double gridTime, double requested)
+        {
+            return gridTime >= requested ||
+                   (BitConverter.DoubleToInt64Bits(gridTime) + 1 == BitConverter.DoubleToInt64Bits(requested)
+                    && requested / steps == stepSize);
         }
 
         internal static void ValidateStepSize(double stepSize)

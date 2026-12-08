@@ -34,6 +34,11 @@ namespace GolfStrategyLab.Simulation.Core
             }
         }
 
+        public static Vector3d Cross(Vector3d a, Vector3d b)
+        {
+            return new Vector3d(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+        }
+
         public static Vector3d operator +(Vector3d a, Vector3d b)
         {
             return new Vector3d(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
