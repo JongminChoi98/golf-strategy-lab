@@ -53,7 +53,7 @@ namespace GolfStrategyLab.Simulation.Tests
             var view = FindAnyObjectByType<TerrainMeshView>();
             ground = view.GetComponent<MeshFilter>();
             initialMesh = ground.sharedMesh;
-            buttons = FindObjectsByType<Button>();
+            buttons = FindObjectsByType<Button>().Where(b => b.transform.parent.name == "Camera Views").ToArray();
             initialBallSize = Part("Ball").bounds.size;
             initialHoleSize = Part("Hole Disc").bounds.size;
             var expected = GolfEquipmentSpecs.BallCenter(view.Terrain.Start);

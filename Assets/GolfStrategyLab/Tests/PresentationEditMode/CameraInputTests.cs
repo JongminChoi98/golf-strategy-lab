@@ -30,7 +30,8 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(events.currentInputModule, Is.TypeOf<InputSystemUIInputModule>());
             Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Overview));
             var buttons = Object.FindObjectsByType<Button>();
-            Assert.That(buttons.Length, Is.EqualTo(3));
+            Assert.That(buttons.Count(b => b.transform.parent.name == "Camera Views"), Is.EqualTo(3));
+            Assert.That(buttons.Length, Is.EqualTo(7));
             // Route the virtual devices to the batch Game View and pump one real UI event per input state.
             var settings = InputSystem.settings;
             var oldFocus = settings.backgroundBehavior;
@@ -69,6 +70,27 @@ namespace GolfStrategyLab.Presentation.Tests
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = overview });
                 Pump();
                 Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Overview), "Return to overview");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var playback = Object.FindAnyObjectByType<ShotPlaybackController>();
+                var playbackPanel = Object.FindAnyObjectByType<ShotPlaybackControls>();
+                playbackPanel.enabled = false;
+                playbackPanel.enabled = true;
+                Tap("Shot Preset");
+                Assert.That(playback.Preset, Is.EqualTo(ShotPreset.HighArc));
+                Click("Play Pause");
+                Assert.That(playback.State, Is.EqualTo(PlaybackState.Playing));
+                var shot = playback.Result;
+                Tap("Play Pause");
+                Assert.That(playback.State, Is.EqualTo(PlaybackState.Paused));
+                Click("Play Pause");
+                Assert.That(playback.State, Is.EqualTo(PlaybackState.Playing));
+                Tap("Replay");
+                Assert.That(playback.Result, Is.SameAs(shot));
+                Assert.That(playback.Elapsed, Is.Zero);
+                Click("Reset Shot");
+                Assert.That(playback.State, Is.EqualTo(PlaybackState.Ready));
+                Assert.That(playback.Result, Is.Null);
             }
             finally
             {
@@ -83,6 +105,26 @@ namespace GolfStrategyLab.Presentation.Tests
             {
                 InputSystem.Update();
                 events.currentInputModule.Process();
+            }
+
+            void Click(string label)
+            {
+                Vector2 p = Position(label);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = p });
+                Pump();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left));
+                Pump();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = p });
+                Pump();
+            }
+
+            void Tap(string label)
+            {
+                Vector2 p = Position(label);
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, position = p, phase = TouchPhase.Began });
+                Pump();
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, position = p, phase = TouchPhase.Ended });
+                Pump();
             }
 
             Vector2 Position(string label)

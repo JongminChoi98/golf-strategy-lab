@@ -11,6 +11,7 @@ namespace GolfStrategyLab.Presentation
         [SerializeField] private Button overview;
         [SerializeField] private Button player;
         [SerializeField] private Button side;
+        [SerializeField] private RectTransform shotPanel;
         private void OnEnable()
         {
             overview.onClick.AddListener(Overview);
@@ -39,6 +40,12 @@ namespace GolfStrategyLab.Presentation
             Highlight(side, selected == CameraPreset.Side);
             // Leave room for the 56-unit toolbar and its top and bottom margins.
             safe.yMax -= 80 * scale / pixels.y;
+            if (shotPanel != null)
+            {
+                float width = Mathf.Min(700, safe.width * pixels.x / scale - 24);
+                shotPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(1, width));
+                safe.yMin += (shotPanel.sizeDelta.y + 24) * scale / pixels.y;
+            }
             return safe;
         }
 

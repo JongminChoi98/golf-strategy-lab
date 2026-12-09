@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-**v0.2 진행 중 · Step 2.9 완료.** 어프로치와 퍼팅을 같은 결과 계약으로 계산하고 Summary·Trajectory의 물리 결과 일치, 테스트 지형 이탈, 재생용 표본과 계산 비용을 검증했다(GSL-F04, GSL-Q01, GSL-Q04). Unity 화면 재생과 실측 검증은 후속 범위다. DEC-02는 부분 설계, DEC-03·DEC-04는 미결정이다. [Step 2.9 검증 기록](DEVELOPMENT_LOG.md#step-2-9)
+**v0.2 진행 중 · Step 2.10 완료.** ShortGameTest의 단일 카메라와 공·마커에 코어 궤적 재생을 연결했다. 합성 프리셋 3개를 세 해상도·세 시점에서 검증했다(GSL-F03, GSL-F04, GSL-Q01, GSL-Q04). 실측 예측과 모바일 재생 성능은 후속 범위다. DEC-02는 부분 설계, DEC-03·DEC-04·DEC-06은 미결정이다. [Step 2.10 검증 및 화면](DEVELOPMENT_LOG.md#step-2-10)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
 

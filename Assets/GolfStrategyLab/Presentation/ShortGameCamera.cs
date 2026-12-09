@@ -19,6 +19,14 @@ namespace GolfStrategyLab.Presentation
         private Vector2Int lastSize;
         private Rect lastSafeArea;
         private float lastMarkerPixels;
+        private bool playbackFraming;
+
+        internal void SetPlaybackFraming(bool active)
+        {
+            if (playbackFraming == active) return;
+            playbackFraming = active;
+            Fit();
+        }
 
         public CameraPreset Selected { get; private set; }
 
@@ -92,7 +100,15 @@ namespace GolfStrategyLab.Presentation
                 case CameraPreset.Player:
                     lens.fieldOfView = 50;
                     Vector3 eye = start - 3 * forward + 1.6f * Vector3.up;
-                    Vector3 direction = (start - eye).normalized + (hole - eye).normalized;
+                    // A fixed offset separates the outgoing and returning arcs in the player projection.
+                    if (playbackFraming) eye -= Vector3.Cross(Vector3.up, forward) * 1.1f;
+                    // Place the grounded start above the playback panel, retaining the fixed eye and FOV.
+                    float startElevation = -Mathf.Atan2(1.6f, 3f);
+                    float rayAngle = Mathf.Atan((2 * (content.yMin + 0.055f) - 1) * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2));
+                    Vector3 nearSight = Vector3.ProjectOnPlane(start - eye, Vector3.up).normalized;
+                    Vector3 farSight = Vector3.ProjectOnPlane(hole - eye, Vector3.up).normalized;
+                    Vector3 sight = (nearSight + farSight).normalized;
+                    Vector3 direction = sight + Vector3.up * Mathf.Tan(startElevation - rayAngle);
                     transform.SetPositionAndRotation(eye, Quaternion.LookRotation(direction, Vector3.up));
                     break;
                 case CameraPreset.Side:

@@ -1,4 +1,5 @@
 using System;
+using GolfStrategyLab.Simulation.Core;
 using GolfStrategyLab.Simulation.Core.Terrain;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ namespace GolfStrategyLab.Presentation
     public sealed class ShortGameSceneContext : MonoBehaviour
     {
         public FlatTestTerrain Terrain { get; } = new FlatTestTerrain();
+        private ShotSimulator simulator;
+        public ShotSimulator Simulator => simulator ?? (simulator = new ShotSimulator(new ShotSettings(
+            AerodynamicParameters.DevelopmentL0, BounceParameters.DevelopmentL0, GroundMotionParameters.DevelopmentL0, 0.01), Terrain));
 
         internal static FlatTestTerrain RequireTerrain(ShortGameSceneContext context, Component consumer)
         {

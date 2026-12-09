@@ -48,7 +48,9 @@ namespace GolfStrategyLab.Presentation.Tests
                 Assert.That(disc.bounds, Is.EqualTo(originalCup));
                 var selected = Components<Button>().Single(b => b.name == preset.ToString());
                 Assert.That(selected.transform.Find("Selected").gameObject.activeSelf, Is.True);
-                Assert.That(Components<Button>().Count(b => b.transform.Find("Selected").gameObject.activeSelf), Is.EqualTo(1));
+                var viewButtons = Components<Button>().Where(b => b.transform.parent.name == "Camera Views").ToArray();
+                Assert.That(viewButtons.Length, Is.EqualTo(3));
+                Assert.That(viewButtons.Count(b => b.transform.Find("Selected").gameObject.activeSelf), Is.EqualTo(1));
                 float uiScale = Mathf.Min(size.x, size.y) / 720f;
                 int buttonX = size.x / 2 + Mathf.RoundToInt(((int)preset - 1) * 130 * uiScale);
                 Color stripe = image.GetPixel(buttonX, size.y - Mathf.RoundToInt(63 * uiScale));
@@ -104,6 +106,7 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(panel.anchorMin, Is.EqualTo(safe.min));
             Assert.That(panel.anchorMax, Is.EqualTo(safe.max));
             Assert.That(content.xMin, Is.EqualTo(safe.xMin));
+            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 166f / 1280).Within(1e-6));
             Assert.That(content.yMax, Is.EqualTo(safe.yMax - 80f / 1280).Within(1e-6));
         }
 
@@ -118,9 +121,17 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(Components<Camera>().Single(), Is.SameAs(camera));
             rig.Select(CameraPreset.Overview);
             var whole = new Rect(0, 0, 1, 1);
-            foreach (var direction in new[] { Vector3.up, Vector3.forward })
+            var centre = Part(view, "Ball").bounds.center;
+            foreach (bool behind in new[] { true, false })
             {
-                camera.transform.rotation = Quaternion.LookRotation(direction, Vector3.right);
+                float beyondWidth = 2 * camera.orthographicSize * camera.aspect + 10;
+                camera.transform.position = centre + Vector3.up * 5 + (behind ? Vector3.zero : Vector3.right * beyondWidth);
+                camera.transform.rotation = Quaternion.LookRotation(behind ? Vector3.up : Vector3.down, Vector3.forward);
+                foreach (var anchor in new[] {centre, Part(view, "Hole Disc").bounds.center})
+                {
+                    Vector3 projected = camera.WorldToViewportPoint(anchor);
+                    Assert.That(behind ? projected.z < 0 : !whole.Contains(projected), Is.True);
+                }
                 view.ProjectMarkers(camera, false, whole);
                 Assert.That(Part(view,"Ball Marker").gameObject.activeSelf, Is.False);
                 Assert.That(Part(view,"Hole Marker").gameObject.activeSelf, Is.False);

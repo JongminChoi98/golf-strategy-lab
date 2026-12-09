@@ -238,6 +238,20 @@ Penner는 수평 그린에서 구름 감속도를 일정하게 근사했고, 착
 
 **지형 계약.** Scene 지형 사용 시 출발 XZ는 닫힌 Bounds 안에 있어야 하며 계산 평면은 해당 GroundHeight다. 초기·최초 접촉·지면 진입·최종 XZ의 Surface는 코어 Sample로 조회한다. 지형 미사용·범위 밖 또는 해당 이벤트 부재 시 표면값은 null이다. `RestOnInfinitePlane`은 지형 미지정, `RestWithinTestTerrain`은 검사 범위 내, `PathLeftTestTerrain`은 경로 중 하나라도 밖인 경우다. 두 모드 모두 공중의 실제 채택 표본을 확인한다. 지면은 직선 구름의 양 끝과 미끄러짐 X·Z 각각의 속도가 0이 되는 내부 극값까지 검사한다. 밖으로 나갔다 돌아와도 이탈 상태를 유지하고 무한 평면의 개발 계산은 끝까지 보존한다. 공중 표본 사이의 모든 연속 경계 교차는 보장하지 않는다. 경계 충돌·OB·벌타·표면별 계수·홀 판정은 이 상태에 부여하지 않는다.
 
+<a id="shot-playback"></a>
+
+## v0.2 Step 2.10 ShortGameTest 샷 재생
+
+`ShortGameSceneContext`는 Scene 전용 `FlatTestTerrain`과 그 인스턴스로 지연 생성한 `ShotSimulator` 하나를 소유한다. [ShotPlaybackController](../Assets/GolfStrategyLab/Presentation/ShotPlaybackController.cs)는 선택한 L0 합성 프리셋으로 Trajectory 결과를 계산해 보존한다. 접근 샷은 기존 공 중심·발사 속도·스핀 규약, 퍼트는 기존 PureRolling 입력과 지면 모델을 사용한다. 지형 이탈은 경고 상태, 계산 실패는 오류 상태로 전환한다. 둘 다 이전 결과·선을 지우고 선택 프리셋 출발점으로 돌아간다.
+
+재생은 Unity 게임 시간 기준 1배속이다. 시각은 초 단위 double로 누적하며 `EvaluateForPlayback(Initial.Time + Elapsed)`의 공 중심을 `GolfLandmarksView.SetBallCenter`로 전달한다. 종료 프레임에서는 `FinalStop.Time`을 직접 사용한다. 충돌 시각은 코어의 다음 구간 우선 규약을 따르고, 경과 시간이 0인 결과는 즉시 Finished다. 공 Transform과 마커 투영에서만 Unity float 좌표를 사용한다. Rigidbody·Collider 응답·Unity 중력 및 공 회전 애니메이션은 이 경로에 참여하지 않는다.
+
+Play/Pause/Resume은 하나의 버튼이다. Replay는 같은 결과로 시각만 되돌리고, Reset·프리셋 변경·컨트롤러 비활성화는 결과·궤적을 비우고 선택한 시작점을 복원한다. Scene 재로드는 초기 Baseline/Ready 상태다. 카메라 선택·해상도 변경은 화면 구도만 갱신한다.
+
+[ShotTrajectoryView](../Assets/GolfStrategyLab/Presentation/ShotTrajectoryView.cs)는 공중 각 구간의 채택된 Samples로 별도의 선을 만든다. 최초 비행은 청록 실선, 바운스는 주황 파선, 미끄러짐은 분홍 짧은 파선, 구름은 연노랑 점선이다. 지면 구간은 `GroundMotionResult.Evaluate`로 초당 60구간을 기준으로 표본화한다(구간당 최소 2, 최대 4094분할). 미끄러짐 속도의 X·Z 부호가 바뀌면 해당 좌표의 반전 시각도 넣는다. 착지는 삼각형, 정지는 사각형으로 표시하고 세 시점에서 형태가 보이도록 표식 면을 기울인다. 선·표식은 풀에서 재사용하며 공유 URP 재료와 MaterialPropertyBlock을 사용한다. 색·두께·패턴은 모두 표시 속성이다.
+
+[ShotPlaybackControls](../Assets/GolfStrategyLab/Presentation/ShotPlaybackControls.cs)는 기존 카메라 Canvas와 InputSystemUIInputModule을 공유한다. 위쪽 카메라 바와 아래쪽 샷 패널을 Safe Area 안에 배치하고, 두 영역을 제외한 공간에 뷰를 맞춘다. Player는 결과가 표시되는 동안 고정된 1.1 m 좌측 오프셋으로 정면 비행과 공이 겹치는 정도를 줄인다. 자동 추적은 없다. 결과 표시는 코어의 CarryDistance, Run.Length, TotalDisplacement.Length, ElapsedTime 및 전체 충돌 횟수를 사용한다. [재생 검증 및 실제 화면](DEVELOPMENT_LOG.md#step-2-10)
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |
