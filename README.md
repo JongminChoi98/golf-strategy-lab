@@ -2,11 +2,11 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — v0.1 development baseline complete. The static short-game scene, three camera presets, and core-to-view integration passed 46 standalone NUnit tests and 80 Unity tests. The Android development player was verified on one Galaxy SM-S931N with ADB touch input. Shot dynamics start with v0.2. iOS, Web, 60 FPS and user-operated touch are unverified. See the [baseline review and known issues](docs/DEVELOPMENT_LOG.md#v01-baseline).
+**Project status** — v0.2 includes approach and putting simulation, trajectory playback, three camera views and an Android development player. The synthetic presets use L0 parameters. Device results, numerical tolerances and observations are in the [Step 2.11 verification record](docs/DEVELOPMENT_LOG.md#step-2-11). The [v0.1 baseline](docs/DEVELOPMENT_LOG.md#v01-baseline) remains the static-scene reference.
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
-Unity and the standalone .NET Standard 2.1 library compile the same [core source](Assets/GolfStrategyLab/Simulation/Core/CoreProbe.cs). A .NET 10 NUnit runner and Unity EditMode compile the same [test fixture](Assets/GolfStrategyLab/Tests/EditMode/CoreProbeTests.cs). The initial calculation checks the toolchains. Golf simulation models are planned for later milestones.
+Unity and the standalone .NET Standard 2.1 library compile the same [shot simulator](Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs). The .NET 10 NUnit runner and Unity EditMode run shared physics tests, including flight convergence, impacts, ground motion and putting.
 
 ## Running the core checks
 
@@ -41,14 +41,20 @@ if ((Start-Process $editor -ArgumentList $build -Wait -PassThru).ExitCode) { thr
 $adb = Join-Path (Split-Path $editor) 'Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe'
 $androidUser = (& $adb -d shell am get-current-user).Trim()
 & $adb -d install -r --user $androidUser "$results\GolfStrategyLab-dev.apk"
+if ($LASTEXITCODE) { throw 'Update failed. Check the installed app signature and the build signature.' }
+& $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity
+
+# Optional diagnostic cold start:
 & $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity --ez gslVerify true
 ```
 
-After the overhead terrain and view buttons appear, inspect the app's log for `GSL_CORE_PROBE PASS`. The optional `gslVerify` intent flag enables a scene integration check and one 300-frame timing window after each stable camera or orientation change. The same APK can launch normally without the flag. Device measurements and the Android startup exception are recorded in the [development log](docs/DEVELOPMENT_LOG.md).
+The first start opens the normal player. For an instrumented cold start, use the last command with the boolean intent extra `gslVerify`. On a development build it enables a read-only playback observer, the three-preset numerical check and CPU/GPU timing. `GSL_LAYOUT` lists ADB tap coordinates for the current orientation. `GSL_OBS` records playback state, result generation, elapsed time and the maximum ball Transform error. `GSL_PERF` reports 300-frame windows for one preset, camera, orientation and playback state. `GSL_BENCH` includes contact refinement. An allocation result of −1 means the runtime counter could not be validated. Save the PID-filtered log after the benchmark appears, before the Android log buffer rotates. Keep raw logs and APKs outside the repository.
 
 ```powershell
 $appPid = (& $adb -d shell pidof -s com.golfstrategylab.dev).Trim()
-& $adb -d logcat -d "--pid=$appPid" -s Unity AndroidRuntime libc
+& $adb -d logcat -d "--pid=$appPid" -s Unity AndroidRuntime libc > "$results\android.log"
+dotnet test dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj -c Release --results-directory $results --logger "trx;LogFileName=standalone.trx"
+./tools/Compare-ShotVerification.ps1 -Trx "$results\standalone.trx" -EditorXml "$results\editmode.xml" -DeviceLog "$results\android.log"
 ```
 
 ## The first learning experience

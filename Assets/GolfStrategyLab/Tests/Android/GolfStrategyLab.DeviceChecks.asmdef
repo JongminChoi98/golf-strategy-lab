@@ -1,0 +1,5 @@
+{
+    "name": "GolfStrategyLab.DeviceChecks",
+    "references": ["GolfStrategyLab.Simulation.Core", "GolfStrategyLab.Presentation", "UnityEngine.UI"],
+    "includePlatforms": ["Editor", "Android"]
+}

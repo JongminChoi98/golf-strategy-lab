@@ -6,8 +6,7 @@ namespace GolfStrategyLab.Simulation.Tests
 {
     internal static class AndroidCoreProbe
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void VerifyCore()
+        internal static void VerifyCore()
         {
             if (!Debug.isDebugBuild)
                 return;

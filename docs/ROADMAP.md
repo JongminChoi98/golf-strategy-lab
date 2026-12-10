@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-**v0.2 진행 중 · Step 2.10 완료.** ShortGameTest의 단일 카메라와 공·마커에 코어 궤적 재생을 연결했다. 합성 프리셋 3개를 세 해상도·세 시점에서 검증했다(GSL-F03, GSL-F04, GSL-Q01, GSL-Q04). 실측 예측과 모바일 재생 성능은 후속 범위다. DEC-02는 부분 설계, DEC-03·DEC-04·DEC-06은 미결정이다. [Step 2.10 검증 및 화면](DEVELOPMENT_LOG.md#step-2-10)
+**v0.2 진행 중 · Step 2.11 완료.** 세 합성 프리셋의 .NET·Editor·Android IL2CPP 수치와 Galaxy SM-S931N의 실제 재생·입력·반복 안정성을 검증했다. 기기 1대의 개발 성능 기준선을 기록했다(GSL-F03, GSL-F04, GSL-Q01, GSL-Q04). 실제 샷 예측·직접 손가락 조작·최종 성능 예산은 후속 범위이며 DEC-02 부분 설계, DEC-03·DEC-04·DEC-06 미결정 상태다. [Step 2.11 판정·실기기 화면](DEVELOPMENT_LOG.md#step-2-11)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
 

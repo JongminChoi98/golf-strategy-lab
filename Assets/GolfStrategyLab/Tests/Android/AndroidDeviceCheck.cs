@@ -1,7 +1,8 @@
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
 using System;
 using System.Collections;
-using System.Globalization;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using GolfStrategyLab.Presentation;
 using GolfStrategyLab.Simulation.Core;
@@ -10,30 +11,40 @@ using UnityEngine.Android;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Debug = UnityEngine.Debug;
 
 namespace GolfStrategyLab.Simulation.Tests
 {
-    // Opt in on a cold launch of the development APK with the boolean intent extra gslVerify.
+    // Passive scene observer; only a cold development launch with --ez gslVerify true attaches it.
     public sealed class AndroidDeviceCheck : MonoBehaviour
     {
-        private const int SampleCount = 300;
-        private readonly double[] intervals = new double[SampleCount];
-        private readonly double[] cpu = new double[SampleCount];
-        private readonly double[] gpu = new double[SampleCount];
-        private readonly FrameTiming[] timing = new FrameTiming[1];
+        private sealed class Window
+        {
+            internal readonly double[] Frame = new double[300], Cpu = new double[300], Gpu = new double[300];
+            internal int Count, CpuCount, GpuCount;
+            internal bool Reported;
+        }
+
         private ShortGameCamera rig;
+        private ShotPlaybackController playback;
         private GolfLandmarksView landmarks;
-        private MeshFilter ground;
+        private MeshFilter terrain;
         private Mesh initialMesh;
+        private Transform ball;
         private Button[] buttons;
-        private Vector3 initialBallSize, initialHoleSize;
-        private CameraPreset preset;
+        private readonly FrameTiming[] timing = new FrameTiming[1];
+        private readonly Dictionary<(PlaybackState, ShotPreset, CameraPreset, bool), Window> windows =
+            new Dictionary<(PlaybackState, ShotPreset, CameraPreset, bool), Window>();
+        private PlaybackState state;
+        private ShotPreset shot;
+        private CameraPreset view;
         private Vector2Int size;
         private Rect safe;
-        private int count, cpuCount, gpuCount;
+        private ShotResult result;
+        private int generation, frames, errors;
+        private double previous, lastElapsed, stableAt, layoutAt, reportAt, inventoryAt, maxError;
         private ulong lastTiming;
-        private double readyAt, previous;
-        private bool reportLayout;
+        private bool transient, initialized;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Attach()
@@ -49,102 +60,160 @@ namespace GolfStrategyLab.Simulation.Tests
             yield return null;
             yield return null;
             rig = GetComponent<ShortGameCamera>();
+            playback = FindAnyObjectByType<ShotPlaybackController>();
             landmarks = FindAnyObjectByType<GolfLandmarksView>();
-            var view = FindAnyObjectByType<TerrainMeshView>();
-            ground = view.GetComponent<MeshFilter>();
-            initialMesh = ground.sharedMesh;
-            buttons = FindObjectsByType<Button>().Where(b => b.transform.parent.name == "Camera Views").ToArray();
-            initialBallSize = Part("Ball").bounds.size;
-            initialHoleSize = Part("Hole Disc").bounds.size;
-            var expected = GolfEquipmentSpecs.BallCenter(view.Terrain.Start);
-            var probe = (X: 2d, Y: 1.25d, Z: 9d);
-            bool shared = ReferenceEquals(view.Terrain, landmarks.Terrain) && ReferenceEquals(view.Terrain, rig.Terrain);
-            var marker = Part("Ball Marker").transform;
-            Vector3 initialMarker = marker.position;
-            bool moved;
-            try
-            {
-                landmarks.SetBallCenter(probe);
-                moved = landmarks.CurrentBallCenter == probe && marker.position != initialMarker &&
-                    Part("Ball").transform.localPosition == new Vector3((float)probe.X, (float)probe.Y, (float)probe.Z);
-            }
-            finally { landmarks.ResetBallCenter(); }
-            bool ok = moved && shared && landmarks.CurrentBallCenter == expected && ground.sharedMesh == initialMesh &&
-                marker.position == initialMarker && rig.Selected == CameraPreset.Overview && SceneManager.GetActiveScene().buildIndex == 0;
-            Debug.Log($"GSL_DEVICE core={(ok ? "PASS" : "FAIL")} scene={SceneManager.GetActiveScene().name} shared={shared} synthetic={moved} restored={landmarks.CurrentBallCenter == expected} vertices={initialMesh.vertexCount} triangles={initialMesh.triangles.Length/3} timing={FrameTimingManager.IsFeatureEnabled()} targetFPS={Application.targetFrameRate}");
-            RestartWindow();
+            terrain = FindAnyObjectByType<TerrainMeshView>().GetComponent<MeshFilter>();
+            initialMesh = terrain.sharedMesh;
+            ball = landmarks.transform.Find("Ball");
+            buttons = FindObjectsByType<Button>();
+            AndroidCoreProbe.VerifyCore();
+            var context = FindAnyObjectByType<ShortGameSceneContext>();
+            Debug.Log($"GSL_DEVICE scene={SceneManager.GetActiveScene().name} shared={ReferenceEquals(context.Terrain, landmarks.Terrain) && ReferenceEquals(context.Terrain, rig.Terrain)} vertices={initialMesh.vertexCount} triangles={initialMesh.triangles.Length / 3} timing={FrameTimingManager.IsFeatureEnabled()} targetFPS={Application.targetFrameRate}");
+            ShotVerification.Write(context.Simulator, Debug.Log);
+            foreach (var preset in ShotVerification.Presets)
+            foreach (var mode in new[] {ShotRecording.Summary, ShotRecording.Trajectory})
+                Benchmark(context.Simulator, preset, mode);
+            initialized = true;
         }
 
-        private MeshRenderer Part(string name) => landmarks.transform.Find(name).GetComponent<MeshRenderer>();
-
-        private void RestartWindow()
+        private static void Benchmark(ShotSimulator sim, string preset, ShotRecording mode)
         {
-            preset = rig.Selected;
-            size = new Vector2Int(Screen.width, Screen.height);
-            safe = Screen.safeArea;
-            previous = 0;
-            count = cpuCount = gpuCount = 0;
-            readyAt = Time.realtimeSinceStartupAsDouble + 3;
-            reportLayout = true;
+            const int runs = 32;
+            for (int i = 0; i < runs; i++) ShotVerification.Calculate(sim, preset, mode);
+            bool allocationCounter;
+            try
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var probe = new byte[2048];
+                allocationCounter = GC.GetAllocatedBytesForCurrentThread() - before >= probe.Length;
+                GC.KeepAlive(probe);
+            }
+            catch (NotSupportedException) { allocationCounter = false; }
+            catch (NotImplementedException) { allocationCounter = false; }
+            var times = new double[5];
+            var bytes = new long[5];
+            ShotResult last = null;
+            for (int batch = 0; batch < times.Length; batch++)
+            {
+                long before = allocationCounter ? GC.GetAllocatedBytesForCurrentThread() : 0;
+                long start = Stopwatch.GetTimestamp();
+                for (int n = 0; n < runs; n++) last = ShotVerification.Calculate(sim, preset, mode);
+                times[batch] = (Stopwatch.GetTimestamp() - start) * 1e6 / (Stopwatch.Frequency * (double)runs);
+                bytes[batch] = allocationCounter ? (GC.GetAllocatedBytesForCurrentThread() - before) / runs : -1;
+            }
+            Array.Sort(times);
+            Array.Sort(bytes);
+            Debug.Log(FormattableString.Invariant($"GSL_BENCH {preset} {mode} us={times[2]:F3} bytes={bytes[2]} eval={last.AccelerationEvaluations} samples={last.Segments.Sum(s => s.Samples.Count)}"));
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused && rig != null) RestartWindow();
+            if (!initialized) return;
+            Debug.Log(FormattableString.Invariant($"GSL_FOCUS paused={paused} state={playback.State} gen={generation} elapsed={playback.Elapsed:G17}"));
+            previous = 0;
+            stableAt = Time.realtimeSinceStartupAsDouble + 3;
+            layoutAt = Time.realtimeSinceStartupAsDouble + 0.6;
         }
 
         private void LateUpdate()
         {
-            if (rig == null) return;
-            if (rig.Selected != preset || size.x != Screen.width || size.y != Screen.height || safe != Screen.safeArea)
-            {
-                RestartWindow();
-                return; // Allow the Canvas to lay itself out for the new orientation/pose.
-            }
+            if (!initialized) return;
             double now = Time.realtimeSinceStartupAsDouble;
-            // The Android surface and the screen-space Canvas can resize on different frames.
-            if (reportLayout && now >= readyAt - 2.5)
-            {
-                reportLayout = false;
-                Canvas.ForceUpdateCanvases();
-                var cam = rig.GetComponent<Camera>();
-                string layout = string.Join(" ", buttons.Select(b => {
-                    var rect = (RectTransform)b.transform;
-                    var point = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(rect.rect.center));
-                    return $"{b.name}={point.x:F0},{size.y-point.y:F0}";
-                }));
-                bool selected = buttons.All(b => b.transform.Find("Selected").gameObject.activeSelf == (b.name == preset.ToString()));
-                bool intact = selected && ground.sharedMesh == initialMesh &&
-                    landmarks.CurrentBallCenter == GolfEquipmentSpecs.BallCenter(rig.Terrain.Start) &&
-                    Part("Ball").bounds.size == initialBallSize && Part("Hole Disc").bounds.size == initialHoleSize;
-                Debug.Log($"GSL_VIEW preset={preset} ortho={cam.orthographic} size={size.x}x{size.y} safe={safe} intact={intact} cameras={FindObjectsByType<Camera>().Length} buttons={FindObjectsByType<Button>().Length} views={FindObjectsByType<TerrainMeshView>().Length} meshes={Resources.FindObjectsOfTypeAll<Mesh>().Length} {layout}");
-            }
-            if (count == SampleCount || now < readyAt) return;
-            if (previous == 0) { previous = now; return; }
-            intervals[count++] = (now - previous) * 1000;
+            double ms = (now - previous) * 1000;
+            var current = playback.Result;
+            bool fresh = current != null && !ReferenceEquals(current, result);
+            bool replay = current != null && ReferenceEquals(current, result) && playback.Elapsed < lastElapsed;
+            bool layout = size.x != Screen.width || size.y != Screen.height || safe != Screen.safeArea || view != rig.Selected;
+            bool changed = layout || fresh || replay || shot != playback.Preset || state != playback.State;
+            if (transient && previous > 0) Debug.Log($"GSL_AFTER_CREATE gen={generation} nextMs={ms:F3}");
+            transient = fresh;
+            if (fresh) generation++;
+            if (fresh && previous > 0) Debug.Log($"GSL_CREATE gen={generation} frameMs={ms:F3}");
+            if (layout) layoutAt = now + 0.6;
+            result = current;
+            state = playback.State;
+            shot = playback.Preset;
+            view = rig.Selected;
+            size = new Vector2Int(Screen.width, Screen.height);
+            safe = Screen.safeArea;
+            lastElapsed = playback.Elapsed;
+            bool valid = CheckPosition(out double error);
+            frames++;
+            if (!valid) errors++;
+            maxError = Math.Max(maxError, error);
+            if (changed || previous == 0) stableAt = now + (state == PlaybackState.Playing ? 0.4 : 3);
+            if (previous > 0 && !changed && now >= stableAt) Sample(ms);
             previous = now;
+            if (changed || now >= reportAt)
+            {
+                Debug.Log(FormattableString.Invariant($"GSL_OBS shot={shot} state={state} phase={playback.Phase} view={view} size={size.x}x{size.y} gen={generation} result={current != null} elapsed={lastElapsed:G17} replay={replay} xyz={ball.localPosition:F5} valid={valid} frames={frames} errors={errors} maxM={maxError:G9}"));
+                reportAt = now + 1;
+            }
+            if (layoutAt > 0 && now >= layoutAt)
+            {
+                var cam = rig.GetComponent<Camera>();
+                string layoutText = string.Join(" ", buttons.Select(b => {
+                    var rect = (RectTransform)b.transform;
+                    var p = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(rect.rect.center));
+                    return $"{b.name.Replace(" ", "")}={p.x:F0},{size.y - p.y:F0}";
+                }));
+                Debug.Log($"GSL_LAYOUT {size.x}x{size.y} safe={safe} {layoutText}");
+                layoutAt = 0;
+            }
+            if (now >= inventoryAt)
+            {
+                long managed = GC.GetTotalMemory(false);
+                Debug.Log($"GSL_INV gen={generation} lines={FindObjectsByType<LineRenderer>().Length} mats={Resources.FindObjectsOfTypeAll<Material>().Length} cameras={FindObjectsByType<Camera>().Length} meshes={Resources.FindObjectsOfTypeAll<Mesh>().Length} terrainSame={terrain.sharedMesh == initialMesh} managed={managed} monoUsed={Profiler.GetMonoUsedSizeLong()} unityBytes={Profiler.GetTotalAllocatedMemoryLong()} gc0={GC.CollectionCount(0)}");
+                inventoryAt = now + 10;
+            }
+        }
+
+        private bool CheckPosition(out double error)
+        {
+            Vector3d expected;
+            bool hasResult = state == PlaybackState.Playing || state == PlaybackState.Paused || state == PlaybackState.Finished;
+            if (hasResult != (result != null)) { error = double.PositiveInfinity; return false; }
+            if (hasResult)
+                expected = (state == PlaybackState.Finished ? result.FinalStop :
+                    result.EvaluateForPlayback(result.Initial.Time + lastElapsed)).Position;
+            else
+            {
+                var p = shot == ShotPreset.Putt ? (0d, rig.Terrain.GroundHeight, 15d) : rig.Terrain.Start;
+                var centre = GolfEquipmentSpecs.BallCenter(p);
+                expected = new Vector3d(centre.X, centre.Y, centre.Z);
+            }
+            error = Vector3.Distance(ball.localPosition, new Vector3((float)expected.X, (float)expected.Y, (float)expected.Z));
+            return error <= 1e-5 && landmarks.CurrentBallCenter == (expected.X, expected.Y, expected.Z);
+        }
+
+        private void Sample(double ms)
+        {
+            var key = (state, shot, view, size.x > size.y);
+            if (!windows.TryGetValue(key, out var w)) windows.Add(key, w = new Window());
+            if (w.Reported) return;
+            w.Frame[w.Count++] = ms;
             if (FrameTimingManager.IsFeatureEnabled())
             {
                 FrameTimingManager.CaptureFrameTimings();
-                if (FrameTimingManager.GetLatestTimings(1, timing) == 1 && timing[0].frameStartTimestamp != lastTiming)
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].frameStartTimestamp != lastTiming)
                 {
                     lastTiming = timing[0].frameStartTimestamp;
-                    if (timing[0].cpuFrameTime > 0) cpu[cpuCount++] = timing[0].cpuFrameTime;
-                    if (timing[0].gpuFrameTime > 0) gpu[gpuCount++] = timing[0].gpuFrameTime;
+                    if (timing[0].cpuFrameTime > 0) w.Cpu[w.CpuCount++] = timing[0].cpuFrameTime;
+                    if (timing[0].gpuFrameTime > 0) w.Gpu[w.GpuCount++] = timing[0].gpuFrameTime;
                 }
             }
-            if (count < SampleCount) return;
-            Array.Sort(intervals);
-            double ms = intervals.Sum();
-            string stats = FormattableString.Invariant($"n={count} seconds={ms/1000:F3} fps={1000*count/ms:F2} median={(intervals[(count-1)/2]+intervals[count/2])/2:F3} p95={intervals[(int)Math.Ceiling(0.95 * count)-1]:F3}");
-            Debug.Log($"GSL_PERF preset={preset} size={size.x}x{size.y} {stats} cpuMedianMs={Median(cpu,cpuCount)} cpuN={cpuCount} gpuMedianMs={Median(gpu,gpuCount)} gpuN={gpuCount} unityAllocatedBytes={Profiler.GetTotalAllocatedMemoryLong()}");
+            if (w.Count < w.Frame.Length) return;
+            w.Reported = true;
+            double fps = 1000 / w.Frame.Average();
+            Array.Sort(w.Frame);
+            Debug.Log(FormattableString.Invariant($"GSL_PERF {state} {shot} {view} {size.x}x{size.y} n={w.Count} fps={fps:F3} median={Median(w.Frame,w.Count):F3} p95={w.Frame[284]:F3} cpu={Median(w.Cpu,w.CpuCount):F3} cpuN={w.CpuCount} gpu={Median(w.Gpu,w.GpuCount):F3} gpuN={w.GpuCount}"));
         }
 
-        private static string Median(double[] data, int n)
+        private static double Median(double[] values, int n)
         {
-            if (n == 0) return "NA";
-            Array.Sort(data, 0, n);
-            return ((data[(n-1)/2] + data[n/2])/2).ToString("F3", CultureInfo.InvariantCulture);
+            if (n == 0) return double.NaN;
+            Array.Sort(values, 0, n);
+            return (values[(n - 1) / 2] + values[n / 2]) / 2;
         }
     }
 }

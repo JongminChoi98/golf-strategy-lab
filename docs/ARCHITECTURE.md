@@ -96,9 +96,13 @@
 
 개발 APK는 `EditorBuildSettings`의 활성 Scene 목록을 순서대로 사용한다. 첫 항목은 `ShortGameTest`다. [AndroidDevelopmentBuild.Run](../Assets/GolfStrategyLab/Editor/AndroidDevelopmentBuild.cs)은 시작 Scene, 앱 이름·ID, ARM64와 IL2CPP를 확인하고 Development 옵션으로 APK를 만든다. Editor 실행기는 APK 출력 절대 경로를 정규화한 뒤 프로젝트 내부 및 링크·정션을 거치는 경로를 거부한다. 허용된 경로는 BuildPlayer에 그대로 전달한다. 출력 경로와 재실행 명령은 [README](../README.md)에 있다.
 
-기본 Android CoreProbe는 개발 플레이어에서 덧셈 결과를 기록한다. [AndroidDeviceCheck](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs)는 같은 개발 APK를 `--ez gslVerify true`로 시작할 때 추가로 동작한다. Scene 인스턴스의 지형 참조를 대조하고 합성 공 중심 (2, 1.25, 9) m를 전달해 실제 Transform을 검사한 뒤 초기 위치를 복원한다. 합성 좌표는 데이터 전달 경로를 점검하는 입력이다.
+[AndroidDeviceCheck](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs)는 Android Development Build에서 ShortGameTest를 `--ez gslVerify true`로 콜드 실행한 경우에만 붙는다. CoreProbe와 수치·비용 검사는 같은 플래그 안에서 실행한다. Scene의 컨트롤러·공·시각·선택 상태는 읽기 전용이다. 비용 측정에는 같은 Scene의 Simulator로 별도 결과를 계산하고 재생 컨트롤러에 전달하지 않는다.
 
-프리셋·해상도·Safe Area가 바뀌거나 앱이 복귀하면 측정 창을 초기화한다. 3초 뒤 연속된 300개 Unity LateUpdate 간격을 단조 시계로 수집한다. 평균 FPS는 300을 총 경과 초로 나눈 값이며 P95는 정렬한 표본의 95번째 백분위(nearest rank)다. 이 지표는 Unity 플레이어 루프의 실행 간격이다. 별도 CPU·GPU 값은 FrameTimingManager가 반환한 서로 다른 타임스탬프 중 양수인 시간만 사용한다. 메모리는 Unity 할당량과 Android 앱 프로세스의 PSS를 따로 기록한다.
+Ready·OutsideTerrain·Failed는 결과가 비어 있고 공이 선택 프리셋의 출발점(퍼트 Z=15 m)에 있는지 확인한다. Playing·Paused는 Initial.Time + Elapsed 시각의 코어 중심, Finished는 FinalStop을 기대값으로 사용한다. 매 LateUpdate에서 저장된 double 중심의 일치와 float 변환 좌표 대비 실제 로컬 Transform의 거리 오차(≤10⁻⁵ m)를 검사한다. 결과 참조가 바뀔 때 세대 번호를 올려 Replay·카메라·회전 중 결과 유지 여부를 추적한다.
+
+프레임 간격은 Unity LateUpdate의 단조 시계로 계측한다. 상태·프리셋·카메라·화면 방향별로 정적 구간은 3초, Playing은 0.4초 안정화 후 첫 300개 유효 간격을 모은다. Playing은 같은 조건의 여러 재생에서 합산할 수 있다. 생성·전환 프레임과 직후 간격은 별도로 기록한다. 개별 CPU·GPU 중앙값은 FrameTimingManager가 제공한 고유 타임스탬프의 양수 표본만 사용한다. P95는 nearest-rank, FPS는 유효 프레임 수/그 간격의 합이다. Unity 관리 힙, 엔진이 현재 할당한 바이트와 Android PSS는 서로 다른 측정값이다.
+
+세 플랫폼은 [동일한 검증 입력과 상태 출력](../Assets/GolfStrategyLab/Tests/Android/ShotVerification.cs)을 사용한다. G17 정밀도로 내보낸 시작·접촉·충돌 전후·지면·구름·정지·구간 중점 상태를 [비교 스크립트](../tools/Compare-ShotVerification.ps1)에서 키별로 대조한다. Summary에는 공중 중간 표본이 없으므로 모드 간에는 공통 이벤트를 검사한다. 개발 수치 허용 오차는 위치 10⁻⁴ m, 선속도 10⁻⁴ m/s, 각속도 10⁻³ rad/s, 시간 10⁻⁴ s이며 벡터는 차이의 길이를 사용한다.
 
 ## v0.1 아키텍처 판정
 
