@@ -1,5 +1,21 @@
 # 시뮬레이션 아키텍처
 
+<a id="v02-model"></a>
+
+## v0.2 물리 엔진 개발 기준선
+
+Pure C# 코어가 초기 운동 상태에서 비행 → 순간 충돌·반복 바운스 → 지면 미끄러짐·구름 → 최종 정지를 계산한다. 퍼팅은 지면 상태로 진입한다. Summary와 Trajectory는 같은 물리 계산을 실행하며 Unity는 채택된 결과를 재생한다. 계산면은 균일한 무한 수평면이다. Scene 지형을 전달하면 검사한 경로의 이탈 여부와 사건 위치의 표면을 기록한다. [샷 결과 계약](#single-shot) · [Unity 재생](#shot-playback)
+
+| 적용 위치 | v0.2에서 사용하는 값과 단위 | 코드 출처 |
+| --- | --- | --- |
+| 비행 중력 | 아래쪽 9.81 m/s² | [GravityFlight](../Assets/GolfStrategyLab/Simulation/Core/GravityFlight.cs) |
+| 무풍 공기력 | 밀도 1.225 kg/m³, Cd 0.30, 스핀 양력 비례계수 k 0.60, Cl 상한 0.30 | [AerodynamicParameters.DevelopmentL0](../Assets/GolfStrategyLab/Simulation/Core/AerodynamicParameters.cs) |
+| 비행 RK4 | Scene 기준 간격 0.01 s. 마지막 부분 구간과 접촉 정밀화는 별도 처리 | [ShortGameSceneContext](../Assets/GolfStrategyLab/Presentation/ShortGameSceneContext.cs) |
+| 순간 충돌·바운스 | 반발계수 0.40, 충돌 마찰계수 0.30, 균질 구 I/(mr²) = 2/5 = 0.40, 종료 수직 속력 ≤ 0.30 m/s, 최대 32회 충돌 | [BounceParameters.DevelopmentL0](../Assets/GolfStrategyLab/Simulation/Core/BounceParameters.cs) · [ImpactModel](../Assets/GolfStrategyLab/Simulation/Core/ImpactModel.cs) |
+| 지속 지면 운동 | 미끄러짐 마찰계수 0.25, 구름 유효 감속도 0.60 m/s², 수직축 스핀 각감속도 20 rad/s² | [GroundMotionParameters.DevelopmentL0](../Assets/GolfStrategyLab/Simulation/Core/GroundMotionParameters.cs) |
+
+표의 값과 이상화 조건은 개발 비교용 L0다. 중력 해석해와 독립 수식 검산은 구현의 수치 정확도를 확인한다. 동압·단면적에 따른 항력·양력식, 구름 감속과 접촉 모델 관련 문헌, 장비 대표 규격의 규칙 출처(L1)는 아래 각 모델 절에 있다. 문헌과 규격의 근거는 계수나 샷 전체에 대한 실측 보정·독립 검증 등급으로 승격되지 않는다. DEC-02의 이번 확정 범위와 남은 결정은 [요구사항](REQUIREMENTS.md#v02-acceptance)에 기록한다.
+
 ## 경계와 의존 방향
 
 모든 학습 모드는 상황, 라이, 샷 선택과 플레이어 조건을 공통 계산 코어(Pure C# Simulation Core)에 전달한다. 코어는 물리 모델로 한 번의 샷을 계산하고 통계 모델로 반복 시도의 변동을 표현한다. Unity 클라이언트는 입력과 시드 등을 전달하고 결과를 그린다. 코어의 입력·출력에는 Unity 장면, 카메라, 프레임 시간이나 UI 객체가 필요 없어야 한다(GSL-F10, GSL-Q01).

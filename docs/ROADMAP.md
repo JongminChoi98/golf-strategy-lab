@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-**v0.2 진행 중 · Step 2.11 완료.** 세 합성 프리셋의 .NET·Editor·Android IL2CPP 수치와 Galaxy SM-S931N의 실제 재생·입력·반복 안정성을 검증했다. 기기 1대의 개발 성능 기준선을 기록했다(GSL-F03, GSL-F04, GSL-Q01, GSL-Q04). 실제 샷 예측·직접 손가락 조작·최종 성능 예산은 후속 범위이며 DEC-02 부분 설계, DEC-03·DEC-04·DEC-06 미결정 상태다. [Step 2.11 판정·실기기 화면](DEVELOPMENT_LOG.md#step-2-11)
+**v0.2 완료 · v0.3 착수 가능.** 수평면 L0 샷의 계산·재생 및 Android 일반 실행까지 단계 기준을 충족했다. v0.3에서는 이 기준선과 회귀 테스트를 보존하고, 세 라이·네 샷의 입력과 계수를 비교할 근거 및 가정 등급을 정한다. 실제 보정은 v0.7의 범위다. v0.3 구현은 미착수다. [최종 판정·잔여 위험](DEVELOPMENT_LOG.md#v02-baseline) · [인수 범위](REQUIREMENTS.md#v02-acceptance)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
 

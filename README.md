@@ -2,11 +2,13 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Project status** — v0.2 includes approach and putting simulation, trajectory playback, three camera views and an Android development player. The synthetic presets use L0 parameters. Device results, numerical tolerances and observations are in the [Step 2.11 verification record](docs/DEVELOPMENT_LOG.md#step-2-11). The [v0.1 baseline](docs/DEVELOPMENT_LOG.md#v01-baseline) remains the static-scene reference.
+**v0.2 development baseline complete.** The physics core simulates flight, bounce, sliding, rolling and putting through final rest on a level plane. The Unity scene plays three synthetic L0 presets, verified on a Galaxy SM-S931N. The baseline is ready for v0.3 lie and shot modeling. See the [baseline review and limitations](docs/DEVELOPMENT_LOG.md#v02-baseline) and [model parameters](docs/ARCHITECTURE.md#v02-model).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
 Unity and the standalone .NET Standard 2.1 library compile the same [shot simulator](Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs). The .NET 10 NUnit runner and Unity EditMode run shared physics tests, including flight convergence, impacts, ground motion and putting.
+
+To try playback in the Editor, open ShortGameTest and enter Play Mode. Use the preset button to cycle through Baseline, High arc and Putting. Press Play, switch between Overview, Player and Side, or pause and resume. Replay uses the stored result. Reset returns the ball to the selected starting point. Distances in the panel are horizontal displacements in metres.
 
 ## Running the core checks
 
@@ -72,7 +74,7 @@ The MVP covers fairway, rough, and bare lies around the green. It pairs shot dis
 | Simulation Lab | Vary conditions and observe how the outcome distribution changes. |
 | Virtual Round | Apply decisions across a round. Full-round play is a longer-term goal. |
 
-All four modes are designed to use the same simulation core. The planned Unity URP client presents results from a standalone C# model. Simple 3D scenes and readable, accessible controls are priorities, including for older golfers. Longer-term plans extend to beginners and advanced players, additional shot types, and the web.
+All four planned learning modes will share the simulation core used by the current Unity URP client. Simple 3D scenes and readable, accessible controls are priorities, including for older golfers. Longer-term plans extend to beginners and advanced players, additional shot types, and the web.
 
 ## Project documents
 
