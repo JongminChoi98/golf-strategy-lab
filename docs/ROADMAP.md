@@ -1,6 +1,6 @@
 # 개발 로드맵
 
-**v0.3 Step 3.1–3.8 개발 완료. Step 3.9 Android 실기기 검증 대기.** 세 라이·네 샷과 위치별 물성을 코어와 Unity Editor에서 검증했다. 마지막 확정 기준선은 v0.2다. [개발 검증](DEVELOPMENT_LOG.md#v03-development) · [v0.3 인수 범위](REQUIREMENTS.md#v03-acceptance) · [단계별 기준](#v03-steps) [v0.2 최종 판정·잔여 위험](DEVELOPMENT_LOG.md#v02-baseline) · [인수 범위](REQUIREMENTS.md#v02-acceptance)
+**v0.3 개발 기준선 확정.** Step 3.9의 .NET·Editor·Android IL2CPP 수치 대조와 SM-S931N 실기기 재생·성능·안정성 검증을 통과했다. Step 3.10에서 검증 APK와 빌드 입력·증거를 해시로 연결했다. [최종 판정](DEVELOPMENT_LOG.md#v03-baseline) · [인수 범위](REQUIREMENTS.md#v03-acceptance) · [단계별 기준](#v03-steps)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
 
@@ -21,7 +21,7 @@ v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 
 
 ## v0.3 라이·샷 모델 단계 계획
 
-3.1 설계와 3.2–3.8의 코어·Editor 구현 및 개발 검증을 마쳤다. 3.9 기기·수치·성능 검증과 3.10 최종 판정은 별도 작업이다. [구현 계약](ARCHITECTURE.md#v03-implementation) · [결과·화면](DEVELOPMENT_LOG.md#v03-development) [도메인·표면 전환 설계안](ARCHITECTURE.md#v03-lie-shot) · [Step 3.1 검토 기록](DEVELOPMENT_LOG.md#step-3-1)
+3.1–3.8의 설계·구현에 이어 3.9와 3.10을 완료했다. 다음 작업은 별도의 3D 환경 및 UI 개선이다. 개선 작업을 마친 후 v0.4의 플레이어 편차와 확률 시뮬레이션으로 진행할 예정이다. [구현 계약](ARCHITECTURE.md#v03-implementation) · [개발 검증](DEVELOPMENT_LOG.md#v03-development) · [실기기 검증 및 기준선](DEVELOPMENT_LOG.md#v03-baseline)
 
 | 단계 | 선행 조건·입력 | 산출물 | 완료 기준 |
 | --- | --- | --- | --- |

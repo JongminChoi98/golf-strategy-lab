@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.IO;
 using GolfStrategyLab.Presentation;
 using GolfStrategyLab.Simulation.Core;
 using UnityEngine;
@@ -33,10 +34,12 @@ namespace GolfStrategyLab.Simulation.Tests
         private Transform ball;
         private Button[] buttons;
         private readonly FrameTiming[] timing = new FrameTiming[1];
-        private readonly Dictionary<(PlaybackState, ShotPreset, CameraPreset, bool), Window> windows =
-            new Dictionary<(PlaybackState, ShotPreset, CameraPreset, bool), Window>();
+        private readonly Dictionary<(PlaybackState, string, CameraPreset, bool), Window> windows =
+            new Dictionary<(PlaybackState, string, CameraPreset, bool), Window>();
         private PlaybackState state;
-        private ShotPreset shot;
+        private ShotPreset preset;
+        private ShotInput selection;
+        private string shot;
         private CameraPreset view;
         private Vector2Int size;
         private Rect safe;
@@ -69,17 +72,27 @@ namespace GolfStrategyLab.Simulation.Tests
             AndroidCoreProbe.VerifyCore();
             var context = FindAnyObjectByType<ShortGameSceneContext>();
             Debug.Log($"GSL_DEVICE scene={SceneManager.GetActiveScene().name} shared={ReferenceEquals(context.Terrain, landmarks.Terrain) && ReferenceEquals(context.Terrain, rig.Terrain)} vertices={initialMesh.vertexCount} triangles={initialMesh.triangles.Length / 3} timing={FrameTimingManager.IsFeatureEnabled()} targetFPS={Application.targetFrameRate}");
-            ShotVerification.Write(context.Simulator, Debug.Log);
-            foreach (var preset in ShotVerification.Presets)
+            // A private cache file avoids Android log-buffer truncation of the event history.
+            using (var cache = AndroidApplication.currentActivity.Call<AndroidJavaObject>("getCacheDir"))
+            using (var writer = new StreamWriter(Path.Combine(cache.Call<string>("getAbsolutePath"), "gsl-verification.txt")))
+            {
+                ShotVerification.Write(context.Simulator, context.Terrain, writer.WriteLine);
+                ShotVerification.VerifyGrid(context.Simulator, context.Terrain, writer.WriteLine);
+            }
+            Debug.Log("GSL_NUMERIC complete");
+            foreach (var scenario in ShotVerification.Cases(context.Simulator, context.Terrain))
             foreach (var mode in new[] {ShotRecording.Summary, ShotRecording.Trajectory})
-                Benchmark(context.Simulator, preset, mode);
+            {
+                Benchmark(scenario, mode);
+                yield return null;
+            }
             initialized = true;
         }
 
-        private static void Benchmark(ShotSimulator sim, string preset, ShotRecording mode)
+        private static void Benchmark(ShotVerification.Scenario scenario, ShotRecording mode)
         {
             const int runs = 32;
-            for (int i = 0; i < runs; i++) ShotVerification.Calculate(sim, preset, mode);
+            for (int i = 0; i < runs; i++) scenario.Run(mode);
             bool allocationCounter;
             try
             {
@@ -97,13 +110,13 @@ namespace GolfStrategyLab.Simulation.Tests
             {
                 long before = allocationCounter ? GC.GetAllocatedBytesForCurrentThread() : 0;
                 long start = Stopwatch.GetTimestamp();
-                for (int n = 0; n < runs; n++) last = ShotVerification.Calculate(sim, preset, mode);
+                for (int n = 0; n < runs; n++) last = scenario.Run(mode);
                 times[batch] = (Stopwatch.GetTimestamp() - start) * 1e6 / (Stopwatch.Frequency * (double)runs);
                 bytes[batch] = allocationCounter ? (GC.GetAllocatedBytesForCurrentThread() - before) / runs : -1;
             }
             Array.Sort(times);
             Array.Sort(bytes);
-            Debug.Log(FormattableString.Invariant($"GSL_BENCH {preset} {mode} us={times[2]:F3} bytes={bytes[2]} eval={last.AccelerationEvaluations} samples={last.Segments.Sum(s => s.Samples.Count)}"));
+            Debug.Log(FormattableString.Invariant($"GSL_BENCH {scenario.Name} {mode} us={times[2]:F3} bytes={bytes[2]} eval={last.AccelerationEvaluations} samples={last.Segments.Sum(s => s.Samples.Count)}"));
         }
 
         private void OnApplicationPause(bool paused)
@@ -124,15 +137,22 @@ namespace GolfStrategyLab.Simulation.Tests
             bool fresh = current != null && !ReferenceEquals(current, result);
             bool replay = current != null && ReferenceEquals(current, result) && playback.Elapsed < lastElapsed;
             bool layout = size.x != Screen.width || size.y != Screen.height || safe != Screen.safeArea || view != rig.Selected;
-            bool changed = layout || fresh || replay || shot != playback.Preset || state != playback.State;
+            bool inputChanged = shot == null || preset != playback.Preset || selection != playback.Selection;
+            bool changed = layout || fresh || replay || inputChanged || state != playback.State;
+            if (inputChanged)
+            {
+                selection = playback.Selection;
+                preset = playback.Preset;
+                shot = selection == null ? preset.ToString() : FormattableString.Invariant(
+                    $"{selection.Lie}.{selection.Shot}.q{selection.Strength:G17}.deg{selection.Heading*180/Math.PI:F0}");
+            }
             if (transient && previous > 0) Debug.Log($"GSL_AFTER_CREATE gen={generation} nextMs={ms:F3}");
             transient = fresh;
             if (fresh) generation++;
             if (fresh && previous > 0) Debug.Log($"GSL_CREATE gen={generation} frameMs={ms:F3}");
-            if (layout) layoutAt = now + 0.6;
+            if (layout || inputChanged || fresh || (current == null) != (result == null)) layoutAt = now + 0.6;
             result = current;
             state = playback.State;
-            shot = playback.Preset;
             view = rig.Selected;
             size = new Vector2Int(Screen.width, Screen.height);
             safe = Screen.safeArea;
@@ -146,15 +166,23 @@ namespace GolfStrategyLab.Simulation.Tests
             previous = now;
             if (changed || now >= reportAt)
             {
-                Debug.Log(FormattableString.Invariant($"GSL_OBS shot={shot} state={state} phase={playback.Phase} view={view} size={size.x}x{size.y} gen={generation} result={current != null} elapsed={lastElapsed:G17} replay={replay} xyz={ball.localPosition:F5} valid={valid} frames={frames} errors={errors} maxM={maxError:G9}"));
+                var centre = landmarks.CurrentBallCenter;
+                var surface = rig.Terrain.Sample(centre.X,centre.Z)?.Surface;
+                Debug.Log(FormattableString.Invariant($"GSL_OBS surface={surface} shot={shot} state={state} phase={playback.Phase} view={view} size={size.x}x{size.y} gen={generation} result={current != null} elapsed={lastElapsed:G17} replay={replay} xyz={ball.localPosition:F5} valid={valid} frames={frames} errors={errors} maxM={maxError:G9}"));
                 reportAt = now + 1;
             }
             if (layoutAt > 0 && now >= layoutAt)
             {
-                var cam = rig.GetComponent<Camera>();
+                var canvas = buttons[0].GetComponentInParent<Canvas>().rootCanvas;
+                var root = (RectTransform)canvas.transform;
+                var pixels = canvas.pixelRect;
                 string layoutText = string.Join(" ", buttons.Select(b => {
                     var rect = (RectTransform)b.transform;
-                    var p = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(rect.rect.center));
+                    // The Screen Space - Camera canvas can retain the preceding camera pose in LateUpdate.
+                    // The button and its root still share a layout coordinate system.
+                    var local = root.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+                    var fraction = Rect.PointToNormalized(root.rect, local);
+                    var p = Rect.NormalizedToPoint(pixels, fraction);
                     return $"{b.name.Replace(" ", "")}={p.x:F0},{size.y - p.y:F0}";
                 }));
                 Debug.Log($"GSL_LAYOUT {size.x}x{size.y} safe={safe} {layoutText}");

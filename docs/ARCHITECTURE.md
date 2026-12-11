@@ -383,7 +383,15 @@ Scene은 맨땅을 활성화한 `FlatTestTerrain(true)` 한 개를 소유한다.
 
 유효 교차에서 해를 자르고 같은 시각·중심·속도·각속도로 다음 해를 시작한다. 위치를 밀어내지 않는다. 정지 위치의 잔여 수직축 스핀에는 그 점의 물성을 사용한다. 계산 시도 128회 초과나 표현할 수 없는 교차 시각은 오류다. 지형 밖에서는 샷 설정의 균일 물성으로 계속 계산하고 `PathLeftTestTerrain`을 보존한다. 공중 이탈 감시는 기존 적분 표본 기준이다. Unity는 지면 구간마다 해당 해를 조회해 선과 공을 표시한다. 카메라 구도 및 재생 속도가 계산 결과를 바꾸지 않는다. [구간 계산](../Assets/GolfStrategyLab/Simulation/Core/SurfaceGroundMotion.cs) · [궤적 표시](../Assets/GolfStrategyLab/Presentation/ShotTrajectoryView.cs)
 
-DEC-02에서 채택한 범위는 위 계산 계약과 개발 비교용 L0 값이다. 발사 속력은 볼의 속력이고 각도는 실제 운동의 초기 방향이다. 스윙·클럽 임팩트, 실제 잔디 물성, 홀 포획 및 샷 추천은 모델 범위 밖이다. 문헌은 비교할 변수와 단순화의 한계를 제공한다. USGA의 라이별 발사 시험, 충돌 전후 운동 측정, 수평 구름 연구의 측정값을 위 표에 피팅하지 않았다. 표면·샷별 반복 실측과 독립 검증은 v0.7에 남는다. [USGA Appendix A](https://www.usga.org/content/dam/usga/pdf/Equipment/USGA_interim-spin-generation_2006.pdf) · [Biber 등의 바운스 실험](https://arxiv.org/abs/2302.02758) · [Penner의 퍼팅 연구](https://doi.org/10.1139/p01-137)
+DEC-02의 v0.3 개발 기준선은 위 계산 계약과 개발 비교용 L0 값이다. 독립 .NET, Editor 및 SM-S931N/IL2CPP에서 확인한 사건·수치·기기 범위는 [최종 검증 기록](DEVELOPMENT_LOG.md#v03-baseline)에 있다. 발사 속력은 볼의 속력이고 각도는 실제 운동의 초기 방향이다. 스윙·클럽 임팩트, 실제 잔디 물성, 홀 포획 및 샷 추천은 모델 범위 밖이다. 문헌은 비교할 변수와 단순화의 한계를 제공한다. USGA의 라이별 발사 시험, 충돌 전후 운동 측정, 수평 구름 연구의 측정값을 위 표에 피팅하지 않았다. 표면·샷별 반복 실측과 독립 검증은 v0.7에 남는다. [USGA Appendix A](https://www.usga.org/content/dam/usga/pdf/Equipment/USGA_interim-spin-generation_2006.pdf) · [Biber 등의 바운스 실험](https://arxiv.org/abs/2302.02758) · [Penner의 퍼팅 연구](https://doi.org/10.1139/p01-137)
+
+### 플랫폼 검증과 개발 진단
+
+독립 .NET Release, Editor 및 Android IL2CPP가 같은 [검증 시나리오](../Assets/GolfStrategyLab/Tests/Android/ShotVerification.cs)를 실행한다. 기준 프리셋 3개, 대표 라이·샷 12개, 정지·이탈·혼합 충돌·미끄러짐 반전·그린 퍼팅·경계 구름 대조군을 포함해 총 25개다. Summary와 Trajectory 각각 두 번의 원본을 비교한다. 별도 300개 입력 그리드는 입력별 이탈 여부와 두 기록 모드의 사건 및 최종 상태를 검사한다. 같은 물성의 경계 구름과 균일면 구름은 동일 초기 상태를 사용한다.
+
+비교 키는 시나리오·기록 모드·반복 번호·물리 사건이다. 충돌 전후와 지면 조각 양 끝의 시각·위치·선속도·각속도, 표면·물성·구간 순서 및 변위 벡터를 보존한다. 비교기는 누락·중복 키를 거부하고 미래 사건 수를 하나의 고정 행 수로 가정하지 않는다. 플랫폼 간 위치·변위와 선속도 벡터 차이의 노름은 각각 10⁻⁴ m, 10⁻⁴ m/s, 각속도는 10⁻³ rad/s, 시간은 10⁻⁴ s 이하가 기준이다. 등급은 L0이며 실제 공의 예측 오차는 별도 실측이 필요하다. [비교 도구](../tools/Compare-ShotVerification.ps1)
+
+Android 개발 빌드에서 명시적 `gslVerify` 인텐트로 실행하면 앱 전용 캐시에 수치 원본을 쓰고, 프레임마다 실제 공 Transform을 같은 재생 시각의 코어 좌표와 대조한다. `surface`는 공 중심의 XZ 아래에 있는 표면이다. 공중에서 충돌이 일어났다는 의미는 `FirstContact`와 충돌 이력에 기록한다. 성능 창은 라이·샷·강도·방향 또는 기존 프리셋과 재생 상태·카메라·화면 방향별로 분리한다. 버튼 중심 좌표는 같은 Canvas의 로컬 좌표를 루트의 픽셀 영역에 대응시켜 구한다. [기기 관측기](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs) · [수집 명령](../README.md)
 
 ## 모듈 책임
 

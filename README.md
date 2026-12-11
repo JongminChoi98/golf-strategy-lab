@@ -2,7 +2,7 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**v0.3 lie and shot selection is available in the Unity Editor.** Choose a starting lie, shot, strength and heading. The core resolves each impact and ground interval against its local surface, including bare ground. All coefficients and launch conditions are synthetic L0 inputs. Android validation for this version is pending. See the [model and inputs](docs/ARCHITECTURE.md#v03-implementation), [development checks and screenshots](docs/DEVELOPMENT_LOG.md#v03-development), and [verified v0.2 device baseline](docs/DEVELOPMENT_LOG.md#v02-baseline).
+**v0.3 development baseline verified on Galaxy SM-S931N.** Choose a starting lie, shot, strength and heading. The core resolves each impact and ground interval against its local surface, including bare ground. All coefficients and launch conditions are synthetic L0 inputs. The .NET, Editor and Android IL2CPP checks cover 25 detailed scenarios and all 300 selectable inputs. See the [device results and baseline](docs/DEVELOPMENT_LOG.md#v03-baseline), [model and inputs](docs/ARCHITECTURE.md#v03-implementation), [development checks and screenshots](docs/DEVELOPMENT_LOG.md#v03-development), and [verified v0.2 device baseline](docs/DEVELOPMENT_LOG.md#v02-baseline).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
@@ -32,7 +32,7 @@ $arguments = @('-batchmode', '-force-d3d11', '-projectPath', '.', '-buildTarget'
 (Start-Process -FilePath $editor -ArgumentList $arguments -Wait -PassThru).ExitCode
 ```
 
-For the device check, use **File → Build Profiles → Android** with **Development Build** enabled, **Build App Bundle** disabled and `ShortGameTest` at build index 0. To reproduce the APK from PowerShell, set an absolute .apk output path in a direct external directory (without links or junctions) and invoke the same Unity build pipeline. Use the existing ARM64/IL2CPP settings and development signing key.
+For the device check, use **File → Build Profiles → Android** with **Development Build** enabled, **Build App Bundle** disabled and `ShortGameTest` at build index 0. To build a development APK from the current checkout in PowerShell, set an absolute .apk output path in a direct external directory (without links or junctions) and invoke the same Unity build pipeline. Use the existing ARM64/IL2CPP settings and development signing key.
 
 ```powershell
 $env:GSL_APK_OUT = Join-Path $results 'GolfStrategyLab-dev.apk'
@@ -50,13 +50,18 @@ if ($LASTEXITCODE) { throw 'Update failed. Check the installed app signature and
 & $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity --ez gslVerify true
 ```
 
-The first start opens the normal player. For an instrumented cold start, use the last command with the boolean intent extra `gslVerify`. On a development build it enables a read-only playback observer, the three-preset numerical check and CPU/GPU timing. `GSL_LAYOUT` lists ADB tap coordinates for the current orientation. `GSL_OBS` records playback state, result generation, elapsed time and the maximum ball Transform error. `GSL_PERF` reports 300-frame windows for one preset, camera, orientation and playback state. `GSL_BENCH` includes contact refinement. An allocation result of −1 means the runtime counter could not be validated. Save the PID-filtered log after the benchmark appears, before the Android log buffer rotates. Keep raw logs and APKs outside the repository.
+The first start opens the normal player. For an instrumented cold start, use the last command with the boolean intent extra `gslVerify`. On a development build it enables a read-only playback observer, numerical checks and CPU/GPU timing. Wait for `GSL_NUMERIC complete` and the first `GSL_LAYOUT`. The private cache file contains two runs of each recording mode for 25 cases, followed by the 300-selection grid verdict. Each instrumented launch replaces this file. Save a copy before the next run. The original three uniform presets are included.
+
+`GSL_LAYOUT` reports tap coordinates in display pixels from the root Canvas. `GSL_OBS` identifies the selected lie, shot, power, heading or legacy preset, playback state, phase, surface beneath the ball, result generation, elapsed time and Transform error. `GSL_PERF` aggregates 300 frames for a single input, camera, orientation and playback state. `GSL_BENCH` reports computation time per shot. A byte count of −1 means the runtime allocation counter could not be validated. Capture PID-filtered logs before Android rotates them. Keep raw logs, numerical references and APKs outside the repository.
 
 ```powershell
 $appPid = (& $adb -d shell pidof -s com.golfstrategylab.dev).Trim()
 & $adb -d logcat -d "--pid=$appPid" -s Unity AndroidRuntime libc > "$results\android.log"
 dotnet test dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj -c Release --results-directory $results --logger "trx;LogFileName=standalone.trx"
-./tools/Compare-ShotVerification.ps1 -Trx "$results\standalone.trx" -EditorXml "$results\editmode.xml" -DeviceLog "$results\android.log"
+# PowerShell 7.4+ preserves native stdout bytes when redirecting the cache file.
+& $adb -d exec-out run-as com.golfstrategylab.dev cat cache/gsl-verification.txt > "$results\android-numeric.txt"
+if ($LASTEXITCODE) { throw 'Could not read the development app verification cache' }
+./tools/Compare-ShotVerification.ps1 -Trx "$results\standalone.trx" -EditorXml "$results\editmode.xml" -DeviceLog "$results\android-numeric.txt"
 ```
 
 ## The first learning experience
