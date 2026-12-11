@@ -35,10 +35,10 @@ namespace GolfStrategyLab.Presentation
                 if (!air && segment.Phase != ShotPhase.Sliding && segment.Phase != ShotPhase.Rolling) continue;
                 bool bounce = segment.Phase == ShotPhase.Bounce;
                 bool slide = segment.Phase == ShotPhase.Sliding;
-                var color = air ? (bounce ? new Color32(255, 173, 64, 255) : new Color32(117, 230, 255, 255))
-                                : (slide ? new Color32(255, 198, 237, 255) : new Color32(252, 246, 183, 255));
+                var color = air ? (bounce ? new Color32(248, 179, 79, 255) : new Color32(204, 245, 246, 255))
+                                : (slide ? new Color32(250, 199, 112, 255) : new Color32(255, 247, 207, 255));
                 // Keep at least two raster columns in the widest overview. The shader caps near-view width.
-                var line = Line(segment.Phase.ToString(), color, 0.22f, bounce ? 4 : slide ? 9 : air ? 0 : 2);
+                var line = Line(segment.Phase.ToString(), color, 0.075f, bounce ? 4 : slide ? 9 : air ? 0 : 2);
                 if (air)
                 {
                     line.positionCount = segment.Samples.Count;
@@ -48,8 +48,8 @@ namespace GolfStrategyLab.Presentation
                 else DrawGround(line, segment, slide);
             }
 
-            if (shot.FirstContact.HasValue) Mark("First landing", shot.FirstContact.Value, 3, new Color32(255, 173, 64, 255));
-            Mark("Final stop", shot.FinalStop, 4, new Color32(252, 246, 183, 255));
+            if (shot.FirstContact.HasValue) Mark("First landing", shot.FirstContact.Value, 12, new Color32(248, 179, 79, 255));
+            Mark("Final stop", shot.FinalStop, 4, new Color32(255, 247, 207, 255));
         }
 
         private static Vector3 Position(BallState state) =>
@@ -90,17 +90,16 @@ namespace GolfStrategyLab.Presentation
 
         private void Mark(string name, BallState state, int corners, Color color)
         {
-            var line = Line(name, color, 0.16f, 0);
+            var line = Line(name, color, 0.016f, 0);
             line.loop = true;
             line.positionCount = corners;
-            // A slanted marker plane keeps both outlines visible from overhead, side and player views.
-            Vector3 across = new Vector3(1, 0, 1).normalized;
-            Vector3 up = new Vector3(-1, 1.4f, 1).normalized;
+            Vector3 across = Vector3.right;
+            Vector3 up = Vector3.forward;
             for (int i = 0; i < corners; i++)
             {
-                float angle = i * Mathf.PI * 2 / corners + (corners == 4 ? Mathf.PI / 4 : 0);
-                line.SetPosition(i, Position(state) + Vector3.up * 0.34f +
-                    (across * Mathf.Sin(angle) + up * Mathf.Cos(angle)) * 0.46f);
+                float angle = i * Mathf.PI * 2 / corners;
+                line.SetPosition(i, Position(state) + Vector3.up * (.006f - (float)GolfEquipmentSpecs.BallRadius) +
+                    (across * Mathf.Sin(angle) + up * Mathf.Cos(angle)) * (corners == 4 ? .081f : .067f));
             }
         }
 

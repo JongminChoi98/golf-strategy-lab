@@ -108,14 +108,15 @@ namespace GolfStrategyLab.Presentation.Tests
             var cup = Part(view, "Hole Disc");
             var ballMarker = Part(view, "Ball Marker");
             var holeMarker = Part(view, "Hole Marker");
+            camera.GetComponent<ShortGameCamera>().Select(CameraPreset.Overview);
             var ballBounds = ball.bounds;
             var cupBounds = cup.bounds;
             Assert.That(ballMarker.bounds.center.x, Is.EqualTo(ballBounds.center.x).Within(GeometryTolerance));
             Assert.That(ballMarker.bounds.center.z, Is.EqualTo(ballBounds.center.z).Within(GeometryTolerance));
             Assert.That(holeMarker.bounds.center.x, Is.EqualTo(cupBounds.center.x).Within(GeometryTolerance));
             Assert.That(holeMarker.bounds.center.z, Is.EqualTo(cupBounds.center.z).Within(GeometryTolerance));
-            Assert.That(ballMarker.bounds.min.y, Is.GreaterThan(ballBounds.min.y));
-            Assert.That(holeMarker.bounds.min.y, Is.GreaterThan(cupBounds.max.y));
+            Assert.That(ballMarker.transform.position.y, Is.GreaterThan(ballBounds.center.y));
+            Assert.That(holeMarker.transform.position.y, Is.GreaterThan(cupBounds.max.y));
             var rig = camera.GetComponent<ShortGameCamera>();
             rig.Fit();
             float originalWidth = ballMarker.bounds.size.x;
@@ -125,7 +126,7 @@ namespace GolfStrategyLab.Presentation.Tests
                 view.MarkerDiameterPixels = original * 1.5f;
                 rig.Fit();
                 Assert.That(ballMarker.bounds.size.x, Is.EqualTo(originalWidth * 1.5f).Within(GeometryTolerance));
-                Assert.That(holeMarker.bounds.size.x, Is.EqualTo(originalWidth * 1.5f).Within(GeometryTolerance));
+                Assert.That(holeMarker.transform.localScale.x, Is.EqualTo(ballMarker.transform.localScale.x).Within(GeometryTolerance));
                 Assert.That(ball.bounds, Is.EqualTo(ballBounds));
                 Assert.That(cup.bounds, Is.EqualTo(cupBounds));
                 Assert.That(ball.bounds.size.y, Is.EqualTo(GolfEquipmentSpecs.BallDiameter).Within(GeometryTolerance));

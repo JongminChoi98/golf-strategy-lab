@@ -6,183 +6,258 @@ using UnityEngine.Rendering;
 
 namespace GolfStrategyLab.Presentation
 {
-    public enum CameraPreset { Overview, Player, Side }
+    public enum CameraPreset
+    {
+        Overview,
+        Player,
+        Side
+    }
 
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(Camera))]
     public sealed class ShortGameCamera : MonoBehaviour
     {
-        [SerializeField] private GolfLandmarksView landmarks;
-        [SerializeField] private CameraPresetControls controls;
-        [SerializeField] private ShortGameSceneContext context;
+        [SerializeField]
+        private GolfLandmarksView landmarks;
+        [SerializeField]
+        private CameraPresetControls controls;
+        [SerializeField]
+        private ShortGameSceneContext context;
         public FlatTestTerrain Terrain => ShortGameSceneContext.RequireTerrain(context, this);
-        private Camera lens;
-        private Rect markerArea;
-        private Vector2Int lastSize;
-        private Rect lastSafeArea;
-        private float lastMarkerPixels;
-        private ShotResult playbackPath;
-        private ShotInput input;
-        internal void SetShotInput(ShotInput selection)
-        {
-            if (input == selection) return;
-            input = selection;
-            Fit();
-        }
-
-        internal void SetPlaybackFraming(ShotResult path)
-        {
-            if (playbackPath == path) return;
-            playbackPath = path;
-            Fit();
-        }
-
         public CameraPreset Selected { get; private set; }
 
+        private Camera lens;
+        private ShotInput input;
+        private ShotResult path;
+        private (double X, double Y, double Z)? address;
+        private double playbackTime;
+        private Vector3 playbackSubject;
+        private Rect safe, content;
+        private Vector2Int pixels;
+        private float markerPixels;
         private void OnEnable()
         {
             lens = GetComponent<Camera>();
-            if (landmarks != null) landmarks.BallCenterChanged += RefreshMarkers;
-            Select(CameraPreset.Overview);
+            if (landmarks)
+                landmarks.BallCenterChanged += RefreshMarkers;
+            Select(CameraPreset.Player);
             RenderPipelineManager.beginCameraRendering += BeforeRender;
         }
 
         private void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= BeforeRender;
-            if (landmarks != null) landmarks.BallCenterChanged -= RefreshMarkers;
-            if (lens != null) lens.ResetAspect();
+            if (landmarks)
+                landmarks.BallCenterChanged -= RefreshMarkers;
+            if (lens)
+                lens.ResetAspect();
         }
 
-        public void Select(CameraPreset preset)
+        internal void SetShotInput(ShotInput selection, (double X, double Y, double Z) start)
         {
-            Selected = preset;
+            input = selection;
+            address = start;
             Fit();
         }
 
-        private void BeforeRender(ScriptableRenderContext context, Camera renderingCamera)
+        internal void SetPlaybackFraming(ShotResult result)
         {
-            if (renderingCamera != lens) return;
-            if (lastSize.x != lens.pixelWidth || lastSize.y != lens.pixelHeight || lastSafeArea != SafeArea()
-                || (landmarks != null && lastMarkerPixels != landmarks.MarkerDiameterPixels))
-                Fit();
+            path = result;
+            playbackTime = result?.Initial.Time ?? 0;
+            if(result != null) playbackSubject=Point(result.Initial);
+            Fit();
+        }
+
+        internal void SetPlaybackTime(double time, Vector3 centre)
+        {
+            playbackTime = time;
+            playbackSubject = centre;
+            if (path != null && Selected == CameraPreset.Player && content.height > 0)
+            {
+                PlacePlayer();
+                RefreshMarkers();
+            }
+        }
+
+        public void Select(CameraPreset view)
+        {
+            Selected = view;
+            Fit();
         }
 
         private Rect SafeArea()
         {
-            if (lens.targetTexture != null || Screen.width <= 0 || Screen.height <= 0)
+            if (lens.targetTexture || Screen.width <= 0 || Screen.height <= 0)
                 return new Rect(0, 0, 1, 1);
+            var r = Screen.safeArea;
+            return Rect.MinMaxRect(r.xMin / Screen.width, r.yMin / Screen.height, r.xMax / Screen.width, r.yMax / Screen.height);
+        }
 
-            var safe = Screen.safeArea;
-            return Rect.MinMaxRect(safe.xMin / Screen.width, safe.yMin / Screen.height,
-                safe.xMax / Screen.width, safe.yMax / Screen.height);
+        private void BeforeRender(ScriptableRenderContext renderContext, Camera rendering)
+        {
+            if (rendering == lens && (pixels.x != lens.pixelWidth || pixels.y != lens.pixelHeight || safe != SafeArea() || (landmarks && markerPixels != landmarks.MarkerDiameterPixels)))
+                Fit();
         }
 
         public void Fit()
         {
-            if (lens == null) lens = GetComponent<Camera>();
-            lastSize = new Vector2Int(lens.pixelWidth, lens.pixelHeight);
-            if (lastSize.x <= 0 || lastSize.y <= 0) return;
-            lastSafeArea = SafeArea();
-            var content = lastSafeArea;
-            if (controls != null)
-                content = controls.Layout(Selected, lastSafeArea, lastSize);
-
-            float aspect = (float)lastSize.x / lastSize.y;
-            lens.aspect = aspect;
-            var terrain = Terrain;
-            var b = terrain.Bounds;
-            var start = SceneCoordinates.ToVector3(terrain.Start);
-            var hole = SceneCoordinates.ToVector3(terrain.Hole);
-            if (input != null)
-            {
-                float referenceLength = Vector3.Distance(start, hole);
-                start = SceneCoordinates.ToVector3(input.GroundStart);
-                hole = start + new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading)) * referenceLength;
-            }
-            Vector3 forward = (hole - start).normalized;
-            float width = (float)(b.MaxX - b.MinX);
-            float length = (float)(b.MaxZ - b.MinZ);
+            if (!lens)
+                lens = GetComponent<Camera>();
+            pixels = new Vector2Int(lens.pixelWidth, lens.pixelHeight);
+            if (pixels.x <= 0 || pixels.y <= 0)
+                return;
+            lens.aspect = (float)pixels.x / pixels.y;
+            safe = SafeArea();
+            content = controls ? controls.Layout(Selected, safe, pixels) : safe;
             lens.orthographic = Selected != CameraPreset.Player;
-            switch (Selected)
-            {
-                case CameraPreset.Overview:
-                    Vector3 middle = SceneCoordinates.ToVector3(((b.MinX + b.MaxX) / 2, terrain.Start.Y,
-                        (b.MinZ + b.MaxZ) / 2));
-                    transform.SetPositionAndRotation(middle + Vector3.up * length, Quaternion.Euler(90, 0, 0));
-                    Frame(width / 2, length / 2);
-                    break;
-                case CameraPreset.Player:
-                    lens.fieldOfView = 50;
-                    Vector3 eye = start - 3 * forward + 1.6f * Vector3.up;
-                    // A fixed offset separates the outgoing and returning arcs in the player projection.
-                    if (playbackPath != null) eye -= Vector3.Cross(Vector3.up, forward) * 1.1f;
-                    // Place the grounded start above the playback panel, retaining the fixed eye and FOV.
-                    float startElevation = -Mathf.Atan2(1.6f, 3f);
-                    float rayAngle = Mathf.Atan((2 * (content.yMin + 0.055f) - 1) * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2));
-                    Vector3 nearSight = Vector3.ProjectOnPlane(start - eye, Vector3.up).normalized;
-                    Vector3 farSight = Vector3.ProjectOnPlane(hole - eye, Vector3.up).normalized;
-                    Vector3 sight = (nearSight + farSight).normalized;
-                    Vector3 direction = sight + Vector3.up * Mathf.Tan(startElevation - rayAngle);
-                    transform.SetPositionAndRotation(eye, Quaternion.LookRotation(direction, Vector3.up));
-                    break;
-                case CameraPreset.Side:
-                    Vector3 aim = (start + hole) / 2 + 3 * Vector3.up;
-                    Vector3 offset = Vector3.Cross(Vector3.up, forward) * width + 5 * Vector3.up;
-                    transform.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset, Vector3.up));
-                    Frame(Vector3.Distance(start, hole) / 2 + 2, 6);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(Selected));
-            }
-            if (playbackPath != null && Selected != CameraPreset.Overview)
-                FitRecordedPath(content, aspect);
-            markerArea = content;
+            if (Selected == CameraPreset.Player)
+                PlacePlayer();
+            else
+                PlaceAnalysis();
             RefreshMarkers();
-
-            void Frame(float halfWidth, float halfHeight)
-            {
-                float size = 1.05f * Mathf.Max(halfWidth / (aspect * Mathf.Max(0.1f, content.width)),
-                    halfHeight / Mathf.Max(0.1f, content.height));
-                lens.orthographicSize = size;
-                transform.position += (0.5f - content.center.x) * 2 * size * aspect * transform.right
-                    + (0.5f - content.center.y) * 2 * size * transform.up;
-            }
         }
 
-        // Fit once per shot/view/layout. Keep the optical axis, FOV and the usable screen centre.
-        private void FitRecordedPath(Rect content, float aspect)
+        private Vector3 StartPosition => path != null ? Point(path.Initial) : SceneCoordinates.ToVector3(address ?? Terrain.Start);
+
+        private static Vector3 Point(BallState s) => SceneCoordinates.ToVector3((s.Position.X, s.Position.Y, s.Position.Z));
+        private void PlacePlayer()
         {
-            float extentX = content.width * 0.47f;
-            float extentY = content.height * 0.47f;
+            lens.fieldOfView = 53;
+            var start = StartPosition;
+            var hole = SceneCoordinates.ToVector3(Terrain.Hole);
+            Vector3 forward = Vector3.ProjectOnPlane(hole - start, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f)
+                forward = Vector3.forward;
+            if (input != null && path != null)
+                forward = Vector3.Slerp(forward, new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading)), .32f * Mathf.SmoothStep(0, 1, (float)(playbackTime - path.Initial.Time) / .8f));
+            Vector3 focus = start;
+            Vector3 subject = start;
+            float pullback = 0;
+            if (path != null)
+            {
+                // Frame a recent and a current position from the immutable recording. Seeking, pausing
+                // or rendering at another frame rate produces the same pose for the same time.
+                double t = Math.Max(path.Initial.Time, Math.Min(playbackTime, path.FinalStop.Time));
+                var trailing = Point(path.EvaluateForPlayback(Math.Max(path.Initial.Time, t - .18)));
+                subject = playbackSubject;
+                focus = Vector3.Lerp(trailing, subject, .52f);
+                pullback = Mathf.SmoothStep(0, 1, (float)(t - path.Initial.Time) / .8f);
+            }
+
+            float rise = Mathf.Max(0, focus.y - (float)Terrain.GroundHeight);
+            var side = Vector3.Cross(Vector3.up, forward);
+            var eye = focus - forward * (1.53f + 1.12f * pullback) + side * (.14f + 1.18f * pullback) + Vector3.up * (.39f + .27f * pullback - .30f * rise);
+            transform.position = eye;
+            Vector3 direction = (subject - eye).normalized;
             float tangent = Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2);
-            float retreat = 0;
-            float zoom = 1;
-            foreach (var segment in playbackPath.Segments)
-            foreach (var sample in segment.Samples)
+            float x = content.center.x - .035f * content.width;
+            float addressHeight = pixels.x > pixels.y ? .25f : .12f;
+            float y = Mathf.Lerp(content.yMin, content.yMax, Mathf.Lerp(addressHeight, .38f, pullback));
+            // Aim the subject's camera-local ray at an inset viewport position without rolling the horizon.
+            float rayX = (2 * x - 1) * tangent * lens.aspect, rayY = (2 * y - 1) * tangent;
+            float rayLength = Mathf.Sqrt(1 + rayX * rayX + rayY * rayY);
+            float pitch = Mathf.Asin(Mathf.Clamp(direction.y * rayLength / Mathf.Sqrt(1 + rayY * rayY), -1, 1)) - Mathf.Atan(rayY);
+            float yaw = Mathf.Atan2(direction.x, direction.z) - Mathf.Atan2(rayX, Mathf.Cos(pitch) - rayY * Mathf.Sin(pitch));
+            transform.rotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, 0);
+        }
+
+        private void PlaceAnalysis()
+        {
+            var b = Terrain.Bounds;
+            Vector3 start = StartPosition;
+            var hole = SceneCoordinates.ToVector3(Terrain.Hole);
+            var heading = input == null ? Vector3.forward : new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading));
+            transform.rotation = Selected == CameraPreset.Overview ? Quaternion.Euler(65, -9, 0) : Quaternion.LookRotation(-Vector3.Cross(Vector3.up, heading) - Vector3.up * .22f, Vector3.up);
+            Vector3 right = transform.right, up = transform.up;
+            Vector2 lo = new Vector2(float.PositiveInfinity, float.PositiveInfinity), hi = -lo;
+            if (path != null)
             {
-                var p = sample.Position;
-                var uv = lens.WorldToViewportPoint(SceneCoordinates.ToVector3((p.X,p.Y,p.Z)));
-                float ratio = Mathf.Max(Mathf.Abs(uv.x - content.center.x) / extentX,
-                                        Mathf.Abs(uv.y - content.center.y) / extentY);
-                if (lens.orthographic) zoom = Mathf.Max(zoom, ratio);
-                else retreat = Mathf.Max(retreat, (ratio - 1) * uv.z);
+                foreach (var segment in path.Segments)
+                {
+                    foreach (var sample in segment.Samples)
+                        Include(Point(sample));
+                    if (segment.Phase == ShotPhase.Sliding)
+                    {
+                        IncludeTurn(segment, right);
+                        IncludeTurn(segment, up);
+                    }
+                }
             }
-            Vector3 centreOffset = (2*content.center.x - 1)*aspect*transform.right +
-                                   (2*content.center.y - 1)*transform.up;
-            if (lens.orthographic)
+            else if (Selected == CameraPreset.Overview)
             {
-                float size = lens.orthographicSize;
-                transform.position -= centreOffset * (size * (zoom - 1));
-                lens.orthographicSize = size * zoom;
+                foreach (double x in new[]
+                {
+                    b.MinX,
+                    b.MaxX
+                }
+
+                )
+                    foreach (double z in new[]
+                    {
+                        b.MinZ,
+                        b.MaxZ
+                    }
+
+                    )
+                        Include(new Vector3((float)x, (float)Terrain.GroundHeight, (float)z));
             }
-            else transform.position -= retreat * (transform.forward + tangent*centreOffset);
+            else
+            {
+                Include(start);
+                Include(hole + Vector3.up * 2.4f);
+            }
+
+            if (Selected == CameraPreset.Overview)
+                Include(hole + Vector3.up * 1.8f);
+            float pad = path == null ? 1.2f : 1.0f;
+            Vector2 half = (hi - lo) * .5f + Vector2.one * pad;
+            float size = Mathf.Max(2.4f, half.x / (lens.aspect * content.width), half.y / content.height);
+            lens.orthographicSize = size;
+            Vector2 mid = (lo + hi) * .5f;
+            // The side lens sits at the field boundary so foreground scenery cannot obscure the shot.
+            float depth = 52;
+            if (Selected == CameraPreset.Side)
+            {
+                Vector3 towardsLens = -transform.forward;
+                var corner = new Vector3((float)(towardsLens.x >= 0 ? b.MaxX : b.MinX), 3, (float)(towardsLens.z >= 0 ? b.MaxZ : b.MinZ));
+                depth = Mathf.Max(4, Vector3.Dot(corner - start, towardsLens) + .6f);
+            }
+
+            transform.position = start + right * (mid.x + (.5f - content.center.x) * 2 * size * lens.aspect) + up * (mid.y + (.5f - content.center.y) * 2 * size) - transform.forward * depth;
+            void IncludeTurn(ShotSegment segment, Vector3 axis)
+            {
+                var v0 = segment.Start.Velocity;
+                var v1 = segment.End.Velocity;
+                double first = v0.X * axis.x + v0.Z * axis.z, last = v1.X * axis.x + v1.Z * axis.z;
+                if (first * last < 0)
+                {
+                    double u = first / (first - last);
+                    Include(Point(segment.Evaluate(segment.Start.Time + u * (segment.End.Time - segment.Start.Time))));
+                }
+            }
+
+            void Include(Vector3 p)
+            {
+                Vector3 d = p - start;
+                var projected = new Vector2(Vector3.Dot(right, d), Vector3.Dot(up, d));
+                lo = Vector2.Min(lo, projected);
+                hi = Vector2.Max(hi, projected);
+            }
         }
 
         private void RefreshMarkers()
         {
-            if (landmarks == null || markerArea.width <= 0 || markerArea.height <= 0) return;
-            lastMarkerPixels = landmarks.MarkerDiameterPixels;
-            landmarks.ProjectMarkers(lens, Selected == CameraPreset.Overview, markerArea);
+            if (!landmarks || content.height <= 0)
+                return;
+            if (controls)
+            {
+                var p = landmarks.CurrentBallCenter;
+                var hole = Terrain.Hole;
+                double dx = p.X - hole.X, dz = p.Z - hole.Z;
+                controls.SetDistance(Math.Sqrt(dx * dx + dz * dz));
+            }
+
+            markerPixels = landmarks.MarkerDiameterPixels;
+            landmarks.ProjectMarkers(lens, Selected == CameraPreset.Overview, content);
         }
     }
 }

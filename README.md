@@ -2,13 +2,15 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**v0.3 development baseline verified on Galaxy SM-S931N.** Choose a starting lie, shot, strength and heading. The core resolves each impact and ground interval against its local surface, including bare ground. All coefficients and launch conditions are synthetic L0 inputs. The .NET, Editor and Android IL2CPP checks cover 25 detailed scenarios and all 300 selectable inputs. See the [device results and baseline](docs/DEVELOPMENT_LOG.md#v03-baseline), [model and inputs](docs/ARCHITECTURE.md#v03-implementation), [development checks and screenshots](docs/DEVELOPMENT_LOG.md#v03-development), and [verified v0.2 device baseline](docs/DEVELOPMENT_LOG.md#v02-baseline).
+**Short-game practice range.** The Editor opens on the ball in a landscaped practice green with direct shot controls and a following Player camera. The underlying v0.3 physics baseline was verified on Galaxy SM-S931N. Android rendering, performance and usability of the updated environment are pending. See the [practice range screenshots and validation](docs/DEVELOPMENT_LOG.md#practice-upgrade), [model and inputs](docs/ARCHITECTURE.md#v03-implementation), and [v0.3 device baseline](docs/DEVELOPMENT_LOG.md#v03-baseline).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
 Unity and the standalone .NET Standard 2.1 library compile the same [shot simulator](Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs). The .NET 10 NUnit runner and Unity EditMode run shared physics tests, including flight convergence, impacts, ground motion and putting.
 
-Open ShortGameTest and enter Play Mode. Press **Choose lie** or **Choose shot** to enter the 12-combination comparison. Tap the same control to cycle its value. **Power** selects 0–100% in 25% increments. **Aim** selects a heading from −30° to +30° relative to world +Z. Changing an input returns the ball to its selected start. Press **Play** to calculate, then pause, resume or switch camera views. **Replay** reuses the result. **Reset** clears it. The panel reports horizontal carry, run and total displacement in metres, elapsed time, first landing and final surface. The v0.2 preset button also provides the original three uniform-plane comparisons.
+Open ShortGameTest and enter Play Mode. The initial setup is Fairway / Pitch, 75% power, straight ahead. Choose **Set up**, tap a lie, shot, power and direction, then **Apply setup**. **Close** discards the pending choices. Power has five steps from 0–100%, and aim has five headings from −30° to +30°. **Set up → Reference shots** opens the original v0.2 uniform-plane presets.
+
+Press **Play shot** to follow the ball through flight, landing and roll. **Overview** shows the shot in relation to the pin, and **Side** shows its profile. Pause, resume, replay the saved result or reset to address. The results card reports carry, run, total horizontal displacement, elapsed time, impacts and landing/stopping surfaces. The header shows the ball’s current horizontal distance to the pin. All shot inputs and coefficients remain L0 development assumptions.
 
 ## Running the core checks
 

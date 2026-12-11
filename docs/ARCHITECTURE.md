@@ -393,6 +393,22 @@ DEC-02의 v0.3 개발 기준선은 위 계산 계약과 개발 비교용 L0 값�
 
 Android 개발 빌드에서 명시적 `gslVerify` 인텐트로 실행하면 앱 전용 캐시에 수치 원본을 쓰고, 프레임마다 실제 공 Transform을 같은 재생 시각의 코어 좌표와 대조한다. `surface`는 공 중심의 XZ 아래에 있는 표면이다. 공중에서 충돌이 일어났다는 의미는 `FirstContact`와 충돌 이력에 기록한다. 성능 창은 라이·샷·강도·방향 또는 기존 프리셋과 재생 상태·카메라·화면 방향별로 분리한다. 버튼 중심 좌표는 같은 Canvas의 로컬 좌표를 루트의 픽셀 영역에 대응시켜 구한다. [기기 관측기](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs) · [수집 명령](../README.md)
 
+<a id="practice-presentation"></a>
+
+## ShortGameTest 연습장 표현
+
+**지형과 배경.** 30×40 m 계산 지형, 0.25 m 공유 격자, 네 SubMesh와 코어의 표면 조회를 보존한다. `TerrainMeshView`가 그린 중심·반경과 페어웨이·맨땅 경계를 Shader의 MaterialPropertyBlock에 전달한다. URP 셰이더가 월드 XZ에서 타원·직사각형을 평가하고 화면 미분 폭으로 경계 픽셀을 혼합한다. 그린 안쪽의 짧게 깎은 테두리와 결 방향, 페어웨이의 예초 띠, 러프의 긴 잎, 맨땅의 입자 표현이 표면을 구분한다. 물리 엔진은 계속 코어의 닫힌 경계 규약을 사용한다. [표현 연결](../Assets/GolfStrategyLab/Presentation/TerrainMeshView.cs) · [잔디 셰이더](../Assets/GolfStrategyLab/Materials/PracticeTurf.shader)
+
+`PracticeLandscape`는 고정 시드로 지형 바깥의 관리 통로·낮은 말뚝과 로프·수목·원경 능선, Fairway/Rough 위치의 미세 잔디를 한 Mesh와 두 Material로 생성한다. 경계의 네 모서리에서 외곽 띠가 시작하고 수목 밑면은 배경 삼각형 높이에 맞춘다. 수목은 알파 컷아웃 아틀라스를 교차한 면으로 표현한다. 배경 Mesh는 컴포넌트 활성 시 생성하고 비활성 시 해제한다. 계산용 Collider가 없다. 주광 한 개와 환경광, 기존 URP의 주광 그림자, 공 아래의 작은 접촉 그림자를 쓴다. [배경 기하](../Assets/GolfStrategyLab/Presentation/PracticeLandscape.cs) · [수목·배경 셰이더](../Assets/GolfStrategyLab/Materials/RangeBackdrop.shader)
+
+**카메라와 장비.** 기본 Player는 공 뒤에서 홀을 보는 원근 카메라다. 재생할 때 현재 시각 및 최대 0.18초 전의 기록 위치로 눈 위치를 정하고, 0.8초 동안 측면 오프셋과 거리를 부드럽게 바꾼다. 현재 공을 UI 밖의 지정된 화면 위치에 놓고 수평선을 유지한다. Pause·시점 전환·Replay에서도 같은 시각에 같은 카메라 자세를 복원할 수 있다. Overview는 대기 시 전체 지형, 재생 시 경로와 홀을 담는다. Side는 지형 가장자리에서 궤적을 측면으로 본다. 두 직교 시점의 구도에는 자유 비행 표본과 지면 조각의 끝점·미끄러짐 극값을 사용한다. [카메라](../Assets/GolfStrategyLab/Presentation/ShortGameCamera.cs)
+
+공 중심과 지름 0.04267 m는 코어에서 가져온다. 공의 표면 음영·딤플·하이라이트, 준비 시의 정렬 화살표, 먼 거리의 보조 링은 표시 전용이다. 최초 착지는 작은 원, 최종 위치는 마름모, 공중 경로와 지면 경로는 서로 다른 색과 선 패턴으로 표시한다. 홀은 시각적 라이너와 안쪽 명암을 갖는 원판이며, 투톤 깃대에 주름진 깃발을 단다. [공과 홀 배치](../Assets/GolfStrategyLab/Presentation/GolfLandmarksView.cs) · [구간별 궤적](../Assets/GolfStrategyLab/Presentation/ShotTrajectoryView.cs)
+
+**모바일 조작.** Safe Area 안에 카메라 탭·현재 핀 거리·샷 카드를 둔다. 세로는 아래쪽, 가로는 오른쪽 카드 영역을 구도에서 제외한다. 설정 패널은 선택 중인 값과 적용된 값을 분리한다. Apply에서만 새 입력을 컨트롤러에 전달하며, 기존 프리셋은 Reference shots에서 직접 선택한다. 대기 중에는 간단한 실행 카드를, 결과가 있을 때는 네 지표·충돌 수·착지/정지 표면과 재생 제어를 표시한다. 이탈·실패 시 이전 결과 표시를 지운다. [샷 조작](../Assets/GolfStrategyLab/Presentation/ShotPlaybackControls.cs) · [화면 배치](../Assets/GolfStrategyLab/Presentation/CameraPresetControls.cs)
+
+**에셋 출처.** Shelterbelt.png는 분기와 잎 군집으로 그린 두 수종의 1024×512 RGBA 아틀라스, TurfGrain.png는 타일형 풀잎·토양 결, PanelCorner.png는 uGUI의 9-slice 마스크다. 세 PNG, 깃발 Mesh, 배경 기하와 이번 셰이더는 이 프로젝트를 위해 직접 생성해 저장소에 수록했다. 외부 사진·모델·폰트 파일을 추가하지 않았다. 기본 구·원통, LegacyRuntime 글꼴 및 URP 셰이더 라이브러리는 설치된 Unity의 기존 참조를 사용한다. 권리 구분은 신규 아트·코드가 프로젝트 자체 제작 원본(별도 제3자 에셋 라이선스 없음), 기존 URP 템플릿이 Unity Companion License다. 이번 변경에서 프로젝트 원본에 별도 오픈 라이선스를 부여하지 않았다. [템플릿 고지](UNITY_TEMPLATE_LICENSE.md) [자체 제작 텍스처](../Assets/GolfStrategyLab/Art) · [실제 렌더링](DEVELOPMENT_LOG.md#practice-upgrade)
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |

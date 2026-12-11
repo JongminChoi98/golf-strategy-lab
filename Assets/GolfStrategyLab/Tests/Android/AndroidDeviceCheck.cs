@@ -33,6 +33,7 @@ namespace GolfStrategyLab.Simulation.Tests
         private Mesh initialMesh;
         private Transform ball;
         private Button[] buttons;
+        private bool[] visibleButtons;
         private readonly FrameTiming[] timing = new FrameTiming[1];
         private readonly Dictionary<(PlaybackState, string, CameraPreset, bool), Window> windows =
             new Dictionary<(PlaybackState, string, CameraPreset, bool), Window>();
@@ -68,7 +69,8 @@ namespace GolfStrategyLab.Simulation.Tests
             terrain = FindAnyObjectByType<TerrainMeshView>().GetComponent<MeshFilter>();
             initialMesh = terrain.sharedMesh;
             ball = landmarks.transform.Find("Ball");
-            buttons = FindObjectsByType<Button>();
+            buttons = FindObjectsByType<Button>(FindObjectsInactive.Include);
+            visibleButtons = new bool[buttons.Length];
             AndroidCoreProbe.VerifyCore();
             var context = FindAnyObjectByType<ShortGameSceneContext>();
             Debug.Log($"GSL_DEVICE scene={SceneManager.GetActiveScene().name} shared={ReferenceEquals(context.Terrain, landmarks.Terrain) && ReferenceEquals(context.Terrain, rig.Terrain)} vertices={initialMesh.vertexCount} triangles={initialMesh.triangles.Length / 3} timing={FrameTimingManager.IsFeatureEnabled()} targetFPS={Application.targetFrameRate}");
@@ -137,6 +139,12 @@ namespace GolfStrategyLab.Simulation.Tests
             bool fresh = current != null && !ReferenceEquals(current, result);
             bool replay = current != null && ReferenceEquals(current, result) && playback.Elapsed < lastElapsed;
             bool layout = size.x != Screen.width || size.y != Screen.height || safe != Screen.safeArea || view != rig.Selected;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                bool visible = buttons[i].isActiveAndEnabled;
+                if (visibleButtons[i] != visible) layout = true;
+                visibleButtons[i] = visible;
+            }
             bool inputChanged = shot == null || preset != playback.Preset || selection != playback.Selection;
             bool changed = layout || fresh || replay || inputChanged || state != playback.State;
             if (inputChanged)
@@ -176,7 +184,7 @@ namespace GolfStrategyLab.Simulation.Tests
                 var canvas = buttons[0].GetComponentInParent<Canvas>().rootCanvas;
                 var root = (RectTransform)canvas.transform;
                 var pixels = canvas.pixelRect;
-                string layoutText = string.Join(" ", buttons.Select(b => {
+                string layoutText = string.Join(" ", buttons.Where(b => b.isActiveAndEnabled && b.interactable).Select(b => {
                     var rect = (RectTransform)b.transform;
                     // The Screen Space - Camera canvas can retain the preceding camera pose in LateUpdate.
                     // The button and its root still share a layout coordinate system.

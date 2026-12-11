@@ -25,12 +25,21 @@ namespace GolfStrategyLab.Presentation
         public ShotPhase? Phase => Result == null ? (ShotPhase?)null : Result.Segments[segmentIndex].Phase;
         public event Action Changed;
 
-        private void OnEnable() => ResetPlayback();
+        private bool initialized;
+        private void OnEnable()
+        {
+            if(!initialized)
+            {
+                initialized=true;
+                Select(LieType.Fairway,ShotType.Pitch,.75,0);
+            }
+            else ResetPlayback();
+        }
 
         private void OnDisable()
         {
             Clear();
-            if (landmarks && gameObject.scene.isLoaded) RestoreStart();
+            if (landmarks && gameObject.scene.isLoaded) { landmarks.HideAim(); RestoreStart(); }
             Changed?.Invoke();
         }
 
@@ -77,7 +86,8 @@ namespace GolfStrategyLab.Presentation
         {
             Clear();
             RestoreStart();
-            rig.SetShotInput(Selection);
+            rig.SetShotInput(Selection,StartPoint());
+            landmarks.ShowAim(StartPoint(),Selection?.Heading ?? 0);
             Changed?.Invoke();
         }
 
@@ -130,6 +140,7 @@ namespace GolfStrategyLab.Presentation
                         throw new InvalidOperationException("Playback requires an in-terrain trajectory.");
                     if (trajectory == null) trajectory = new ShotTrajectoryView(transform, pathMaterial);
                     trajectory.Show(shot);
+                    landmarks.HideAim();
                     Result = shot;
                     rig.SetPlaybackFraming(shot);
                     Replay();
@@ -178,6 +189,7 @@ namespace GolfStrategyLab.Presentation
                 segmentIndex++;
             var p = Result.EvaluateForPlayback(time).Position;
             landmarks.SetBallCenter((p.X, p.Y, p.Z));
+            rig.SetPlaybackTime(time,SceneCoordinates.ToVector3((p.X,p.Y,p.Z)));
         }
 
         private void OnDestroy() => trajectory?.Dispose();

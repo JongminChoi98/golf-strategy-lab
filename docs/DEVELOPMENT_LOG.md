@@ -855,7 +855,7 @@ Editor에서 실제 렌더링한 세 화면이다. 세로 720×1280은 맨땅 �
 
 각 행은 세로 1080×2340, Side, 강도 75%, 방위 0°의 별도 300프레임 창이다. CPU/GPU 열도 양수인 고유 FrameTiming 300개씩의 중앙값이다. Unity LateUpdate 간격을 사용했고 Ready/Finished는 안정화 3초, Playing은 0.4초 뒤 같은 조건의 실제 재생 프레임만 합산했다. PSS는 별도 ADB 스냅샷이다. 기본 모바일 프레임 설정(targetFrameRate=−1)을 유지했다. 정적·재생·일시정지·완료의 모든 조건별 원본은 외부 performance.csv에 있다.
 
-v0.2 세로 Side의 Playing은 29.997–30.013 FPS, P95 33.862–33.889 ms였다. 이번 대표 샷은 30.001–30.014 FPS, P95 33.799–33.909 ms였다. 해당 창에서 지속적인 프레임 저하는 관측되지 않았다. 최종 진단 세션에서 새 결과 43개의 생성 프레임 간격은 33.636–42.471 ms였다. 이 구간에는 입력 처리·궤적 생성·렌더링이 함께 들어간다.
+v0.2 세로 Side의 Playing은 29.997–30.013 FPS, P95 33.758–33.889 ms였다. 이번 대표 샷은 30.001–30.014 FPS, P95 33.799–33.909 ms였다. 해당 창에서 지속적인 프레임 저하는 관측되지 않았다. 최종 진단 세션에서 새 결과 43개의 생성 프레임 간격은 33.636–42.471 ms였다. 이 구간에는 입력 처리·궤적 생성·렌더링이 함께 들어간다.
 
 ### 반복 실행, 알려진 문제와 최종 판정
 
@@ -869,3 +869,36 @@ v0.2 세로 Side의 Playing은 29.997–30.013 FPS, P95 33.862–33.889 ms였다
 - **소스 대응.** APK의 빌드 입력은 `0fb40f7`와 당시 미커밋 검증 변경분이다. `base-source.zip`·`build-worktree.patch`와 별도로 Assets/Packages/ProjectSettings 257개 파일의 당시 바이트를 `build-inputs.zip`·`build-inputs.sha256`으로 확인했다. 빌드 종료 후 남은 Unity 자동 직렬화 3개 파일의 바이트·diff를 별도 보관하고 작업 트리에서 빌드 전 상태를 복원했다. v0.1의 60개와 v0.2의 기존 73개·최종 20개 보관 항목도 읽기 전용으로 재검증했다. 동일 바이너리 재빌드 가능성은 미검증이다.
 
 **최종 판정.** Step 3.9와 3.10의 필수 개발 검증을 통과해 v0.3 개발 기준선을 확정했다. DEC-02 적용 범위는 결정적인 라이·샷 발사 조건, 위치별 충돌·지면 운동과 L0 프로파일까지다. MVP 전체 인수와 제품 성능 목표는 후속 범위다. 별도 3D 환경·UI 개선 작업을 거친 뒤 v0.4에 진입할 예정이다.
+
+<a id="practice-upgrade"></a>
+
+## 2026-12-11 · v0.3 이후 3D 연습장과 모바일 조작 개선
+
+**Editor 개발 검증 완료.** 기준은 `5704b6ea07a1f36668f73b5523c99f557d9cc24b`다. ShortGameTest의 표현을 Stylized Realism 방향으로 개편했다. 플레이 가능한 그린 주변은 평지로 유지하고, 바깥 관리 통로·로프·수목·겹치는 구릉과 하늘이 깊이와 경계를 보여 주도록 했다. 네 표면에는 다른 예초 결·색·미세 질감을 적용했다. [구조·에셋 및 라이선스](ARCHITECTURE.md#practice-presentation)
+
+| 항목 | 변경 및 관찰 결과 |
+| --- | --- |
+| 실제 장비와 보기 보조 | 공 지름 0.04267 m를 유지하고 표면 음영·딤플·접촉 그림자를 적용했다. 근접 Player 장비 검사에서 720×1280 실제 공의 가시 폭은 35 px였다. 같은 해상도 Overview에서 공 링은 15×15 px, 홀 마커는 14×14 px였다. 주름진 깃발·도장된 깃대·컵 라이너로 홀 위치를 표시한다. |
+| 카메라 | Player에서 선택 라이 뒤쪽의 낮은 원근 시점으로 시작한다. 정렬 화살표는 선택한 방향을 가리킨다. 재생 시 저장된 위치를 따라가고 현재 핀 거리를 갱신한다. Overview는 홀과 경로, Side는 공중·바운스 윤곽을 보여 준다. |
+| 상태와 조작 | Set up에서 라이 3개·샷 4개·강도 5단계·방향 5단계를 직접 선택한다. 적용과 취소, 원래 3개 검증 프리셋 접근, Play/Pause/Resume·Replay·Reset을 확인했다. 대기 카드를 작게 유지하고, 계산 후 Carry·Run·Total·Time, 착지/정지 표면과 충돌 수를 표시한다. 이탈과 오류 시 이전 결과를 비운다. |
+| 모바일 배치 | 세로는 하단 카드, 가로는 오른쪽 카드, 카메라 탭은 상단 Safe Area 안에 둔다. 직접 선택 버튼의 설계 높이는 44 UI 단위다. 제어판과 3D 표시 영역을 720×1280·1080×2340·1280×720의 실제 Editor 렌더링에서 대조했다. Android용 관측기가 새 설정 패널을 열었을 때 활성 버튼 좌표를 수집하도록 반영했다. |
+| 지형 일치 | 원래 19,481정점·38,400삼각형의 플레이 지형과 표면 우선순위를 유지했다. 같은 삼각형 내부에서 코어가 Green/Rough로 구분하는 두 점의 렌더링을 비교해 실제 타원 경계를 확인했다. 지형 밖 장식에는 Collider가 없다. |
+
+**시각적 수정 과정.** 첫 렌더에서 Side 앞의 나무가 바운스를 가리고, 기울어진 Overview에서 보조 링이 지면에 잘렸다. Side 렌즈를 연습장 가장자리로 옮기고 링 배치를 조정했다. Player에서는 하강 중인 공이 결과 카드 쪽으로 내려가던 구도를 현재 공의 투영 좌표에 맞춰 수정했다. 설정 패널과 결과 카드는 실제 활성 상태·크기로 입력과 겹침을 검증했다.
+
+**회귀.** 독립 .NET Release NUnit 275/275, Unity 318/318(공통 코어 어셈블리 274, Presentation 어셈블리 44), 실패·건너뜀·미판정 0건이다. Unity 검사 두 개를 추가했고, 기존 검사의 기본 시점·마커 목표 크기·컨트롤 기대값을 변경된 동작에 맞췄다. 정적 분석 시점은 전체 경로를, 추적 Player는 각 표본의 해당 재생 시각에 공이 실제 가시 영역 안에 있는지를 검사했다. 단위·표면·장비 크기·최종 위치의 수치 기준은 유지했다. 같은 시각을 한 번에 탐색하거나 8번 나눠 전진한 뒤 시점을 전환해도 동일 결과 객체와 카메라 자세가 복원됐다. 가상 마우스·터치 이벤트로 직접 선택과 취소·적용·재생을 확인했다.
+
+독립/Unity 코어 DLL의 직접 참조는 각각 netstandard 하나다. 기준 커밋 대비 Simulation/Core, 기존 공통 테스트, 독립 .NET 프로젝트, Packages 및 ProjectSettings에 내용 변경이 없다. v0.2 세로 Side Playing P95의 재인용 범위를 원표의 High arc 33.758 ms와 Baseline 33.889 ms에 맞춰 **33.758–33.889 ms**로 정정했다. 원본 측정값은 그대로다.
+
+### 실제 Unity 렌더링
+
+| 화면 | 원본 |
+| --- | --- |
+| 세로 기본 Player와 직접 선택 | [Player Ready](evidence/practice-range/01-player-ready.png) · [라이·샷 설정](evidence/practice-range/02-shot-setup.png) |
+| 세로 로브 재생 | [비행](evidence/practice-range/03-player-flight.png) · [최초 착지 시각](evidence/practice-range/04-first-contact.png) · [구름](evidence/practice-range/05-rolling.png) · [최종 정지](evidence/practice-range/08-final-result.png) |
+| 분석 시점 | [세로 Overview](evidence/practice-range/06-overview.png) · [가로 Side](evidence/practice-range/07-side-landscape.png) |
+| 동일 조건 비교 | [기존 Player](evidence/v0.3-editor/Player-1080x2340.png) · [개선 Player](evidence/practice-range/rough-pitch-player.png) · [나란히 보기](evidence/practice-range/comparison.png) |
+
+비교 화면은 동일한 1080×2340, Rough/Pitch·강도 75%·방향 0°·구름 진입 후 0.2초다. 표시값은 양쪽 모두 Carry 2.57 m, Run 2.33 m, Total 4.89 m, Time 2.74 s다. 실제 화면을 축소 배치한 비교본과 원본을 구분해 보존했다. 새 8장 캡처는 [README의 전체 Unity 테스트](../README.md) 실행 전에 `GSL_PRACTICE_CAPTURES`를 출력 디렉터리로 지정해 다시 얻을 수 있다.
+
+**다음 검증.** Android 실기기 검증에 착수할 수 있다. 새 수목 컷아웃·그림자의 GPU 비용과 메모리, 실제 주사율·프레임 타이밍, 직접 손가락 조작과 고령 사용자 가독성·추적 시점의 편안함은 미검증이다. v0.3 당시 Galaxy 성능 수치는 과거 화면의 기준이다. 이번 작업에서 APK 빌드·기기 배포·v0.4 개발은 수행하지 않았다.

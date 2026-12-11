@@ -37,7 +37,7 @@ namespace GolfStrategyLab.Presentation.Tests
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
             var next = Object.FindObjectsByType<GolfLandmarksView>().Single();
             Assert.That(next.Terrain, Is.Not.SameAs(terrain));
-            Assert.That(next.CurrentBallCenter, Is.EqualTo(GolfEquipmentSpecs.BallCenter(next.Terrain.Start)));
+            Assert.That(next.CurrentBallCenter, Is.EqualTo(GolfEquipmentSpecs.BallCenter(next.Terrain.RepresentativeStart(LieType.Fairway))));
         }
 
         [UnityTearDown]

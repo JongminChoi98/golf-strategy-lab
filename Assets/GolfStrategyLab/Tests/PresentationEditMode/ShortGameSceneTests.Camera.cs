@@ -25,7 +25,7 @@ namespace GolfStrategyLab.Presentation.Tests
             var originalBall = ball.bounds;
             var originalCup = disc.bounds;
             var terrain = new FlatTestTerrain();
-            Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Overview));
+            Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Player));
             rig.Select(preset);
 
             return RenderView(size.x, size.y, $"GSL_CAMERA_{preset}_{size.x}", true, (image, target, first) =>
@@ -34,28 +34,29 @@ namespace GolfStrategyLab.Presentation.Tests
                 Assert.That(camera.orthographic, Is.EqualTo(preset != CameraPreset.Player));
                 if (preset == CameraPreset.Player)
                 {
-                    Assert.That(camera.fieldOfView, Is.EqualTo(50));
-                    Assert.That(Vector3.Distance(camera.transform.position,
-                        new Vector3((float)terrain.Start.X, (float)terrain.Start.Y + 1.6f, (float)terrain.Start.Z - 3)), Is.LessThan(1e-4f));
-                    Assert.That(camera.transform.forward.z, Is.GreaterThan(.9f));
+                    Assert.That(camera.fieldOfView, Is.EqualTo(53));
+                    Assert.That(camera.transform.position.y, Is.InRange(.35f,1.3f));
+                    Assert.That(camera.transform.position.z, Is.LessThan((float)terrain.Start.Z));
+                    var content=Components<CameraPresetControls>().Single().Layout(preset,new Rect(0,0,1,1),size);
+                    Assert.That(content.Contains(camera.WorldToViewportPoint(ball.bounds.center)), Is.True);
+                    Assert.That(content.Contains(camera.WorldToViewportPoint(disc.bounds.center)), Is.True);
                 }
                 if (preset == CameraPreset.Side)
                 {
-                    Assert.That(camera.transform.position.x, Is.GreaterThan((float)terrain.Bounds.MaxX));
+                    Assert.That(camera.transform.position.x, Is.GreaterThan(ball.bounds.center.x));
                     Assert.That(Vector3.Dot(camera.transform.right, Vector3.forward), Is.GreaterThan(.99f));
                 }
                 Assert.That(ball.bounds, Is.EqualTo(originalBall));
                 Assert.That(disc.bounds, Is.EqualTo(originalCup));
                 var selected = Components<Button>().Single(b => b.name == preset.ToString());
-                Assert.That(selected.transform.Find("Selected").gameObject.activeSelf, Is.True);
+                Assert.That(selected.image.color.g, Is.GreaterThan(.8f));
                 var viewButtons = Components<Button>().Where(b => b.transform.parent.name == "Camera Views").ToArray();
                 Assert.That(viewButtons.Length, Is.EqualTo(3));
-                Assert.That(viewButtons.Count(b => b.transform.Find("Selected").gameObject.activeSelf), Is.EqualTo(1));
-                float uiScale = Mathf.Min(size.x, size.y) / 720f;
-                int buttonX = size.x / 2 + Mathf.RoundToInt(((int)preset - 1) * 130 * uiScale);
-                Color stripe = image.GetPixel(buttonX, size.y - Mathf.RoundToInt(63 * uiScale));
-                Assert.That(stripe.g, Is.GreaterThan(0.65f), "Active button underline missing");
-                Assert.That(stripe.g, Is.GreaterThan(stripe.b + .1f), "Unexpected underline color");
+                Assert.That(viewButtons.Count(b => b.image.color.g > .8f), Is.EqualTo(1));
+                var selectedRect=(RectTransform)selected.transform;
+                var spot=selectedRect.TransformPoint(selectedRect.rect.center + Vector2.down*selectedRect.rect.height*.35f);
+                Color fill=PixelAt(image,spot);
+                Assert.That(fill.g,Is.GreaterThan(.65f),"The selected camera pill must render with its light fill.");
                 // Check the actual pixels supplied by the visible marker (or by the near ball itself).
                 CheckLandmark(Part(view, "Ball Marker"), ball);
                 CheckLandmark(Part(view, "Hole Marker"), disc);
@@ -106,8 +107,8 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(panel.anchorMin, Is.EqualTo(safe.min));
             Assert.That(panel.anchorMax, Is.EqualTo(safe.max));
             Assert.That(content.xMin, Is.EqualTo(safe.xMin));
-            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 222f / 1280).Within(1e-6));
-            Assert.That(content.yMax, Is.EqualTo(safe.yMax - 80f / 1280).Within(1e-6));
+            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 149f * (720f/420) / 1280).Within(1e-6));
+            Assert.That(content.yMax, Is.EqualTo(safe.yMax - 110f * (720f/420) / 1280).Within(1e-6));
         }
 
         [Test]

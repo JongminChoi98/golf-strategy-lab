@@ -54,9 +54,11 @@ namespace GolfStrategyLab.Presentation.Tests
                             {
                                 player.Select(preset);
                                 player.Toggle();
+                                area = controls.Layout(view, new Rect(0,0,1,1), size);
                                 foreach (var segment in player.Result.Segments)
                                 foreach (var sample in segment.Samples)
                                 {
+                                    if(view==CameraPreset.Player) player.Advance(Math.Max(0,sample.Time-player.Result.Initial.Time-player.Elapsed));
                                     var p = sample.Position;
                                     var uv = camera.WorldToViewportPoint(new Vector3((float)p.X, (float)p.Y, (float)p.Z));
                                     Assert.That(uv.z > camera.nearClipPlane && area.Contains(uv), Is.True,
@@ -84,13 +86,15 @@ namespace GolfStrategyLab.Presentation.Tests
                             yield return null;
                             Canvas.ForceUpdateCanvases();
                             // Screen-space camera Canvas updates its world pose after the render-target change.
+                            area = controls.Layout(view,new Rect(0,0,1,1),size);
                             var corners = new Vector3[4];
                             ((RectTransform)board.transform).GetWorldCorners(corners);
                             foreach (var corner in corners)
                             {
                                 Vector3 uv = camera.WorldToViewportPoint(corner);
                                 Assert.That(uv.x, Is.InRange(0f, 1f), $"{view} {size} panel X");
-                                Assert.That(uv.y, Is.InRange(0f, area.yMin), $"{view} {size} panel Y");
+                                Assert.That(uv.y <= area.yMin+.0001f || uv.x >= area.xMax-.0001f, Is.True, $"Dock {uv} must leave {view} content {area} clear at {size}");
+                                Assert.That(uv.y, Is.InRange(0f, 1f), $"{view} {size} panel Y");
                             }
                             RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = target });
                             RenderTexture.active = target;
@@ -99,7 +103,7 @@ namespace GolfStrategyLab.Presentation.Tests
                             StringAssert.Contains(player.Phase.ToString(), board.transform.Find("Shot Status").GetComponent<Text>().text);
                             if (putt)
                             {
-                                StringAssert.Contains("Carry  0.00 m", board.transform.Find("Shot Metrics").GetComponent<Text>().text);
+                                Assert.That(board.transform.Find("Carry value").GetComponent<Text>().text, Is.EqualTo("0.00"));
                                 StringAssert.Contains("0 impacts", board.transform.Find("Shot Status").GetComponent<Text>().text);
                             }
                             if (!string.IsNullOrEmpty(output))
@@ -141,7 +145,7 @@ namespace GolfStrategyLab.Presentation.Tests
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
                 var fresh = Object.FindAnyObjectByType<ShotPlaybackController>();
                 Assert.That(fresh.Result, Is.Null);
-                Assert.That(fresh.Preset, Is.EqualTo(ShotPreset.Baseline));
+                Assert.That(fresh.Selection.Shot, Is.EqualTo(ShotType.Pitch));
                 Assert.That(Object.FindObjectsByType<Camera>().Length, Is.EqualTo(1));
             }
             finally { ShaderUtil.allowAsyncCompilation = oldAsync; }
@@ -198,10 +202,21 @@ namespace GolfStrategyLab.Presentation.Tests
                     {
                         var p = sample.Position;
                         var uv = camera.WorldToViewportPoint(new Vector3((float)p.X,(float)p.Y,(float)p.Z));
+                        if(view==CameraPreset.Player)
+                        {
+                            player.Replay();
+                            player.Advance(sample.Time-shot.Initial.Time);
+                            uv=camera.WorldToViewportPoint(new Vector3((float)p.X,(float)p.Y,(float)p.Z));
+                        }
                         Assert.That(uv.z > 0 && content.Contains(uv), Is.True, $"{view} {size} {uv} outside {content}");
                     }
+                    player.Replay();
+                    player.Advance(view==CameraPreset.Side ? shot.FirstContact.Value.Time*.5 : shot.RollingEntry.Time+.2);
+                    player.Toggle();
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
                     var buttons = board.GetComponentsInChildren<Button>();
-                    Assert.That(buttons.Length, Is.EqualTo(8));
+                    Assert.That(buttons.Length, Is.EqualTo(4));
                     var occupied = new System.Collections.Generic.List<Rect>();
                     foreach (var button in buttons)
                     {
@@ -210,7 +225,7 @@ namespace GolfStrategyLab.Presentation.Tests
                         var a = camera.WorldToViewportPoint(corners[0]);
                         var b = camera.WorldToViewportPoint(corners[2]);
                         var rect = Rect.MinMaxRect(a.x,a.y,b.x,b.y);
-                        Assert.That(a.x >= 0 && b.x <= 1 && a.y >= 0 && b.y <= content.yMin, Is.True);
+                        Assert.That(a.x >= 0 && b.x <= 1 && a.y >= 0 && b.y <= 1 && !content.Overlaps(rect), Is.True);
                         Assert.That(occupied.Exists(r => r.Overlaps(rect)), Is.False);
                         occupied.Add(rect);
                     }
@@ -218,7 +233,7 @@ namespace GolfStrategyLab.Presentation.Tests
                     RenderTexture.active = target;
                     image.ReadPixels(new Rect(0,0,size.x,size.y),0,0);
                     image.Apply();
-                    StringAssert.Contains($"Stop {shot.FinalSurface}",board.transform.Find("Shot Status").GetComponent<Text>().text);
+                    StringAssert.Contains($"Stop {shot.FinalSurface}",board.transform.Find("Surface result").GetComponent<Text>().text);
                     if (!string.IsNullOrEmpty(output))
                     {
                         Directory.CreateDirectory(output);

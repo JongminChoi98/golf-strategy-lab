@@ -81,7 +81,7 @@ namespace GolfStrategyLab.Presentation.Tests
             try
             {
                 camera.targetTexture = target;
-                camera.GetComponent<ShortGameCamera>().Fit();
+                camera.GetComponent<ShortGameCamera>().Select(CameraPreset.Overview);
                 var terrain = new FlatTestTerrain();
                 var b = terrain.Bounds;
                 foreach (double x in new[] { b.MinX, b.MaxX })
@@ -101,7 +101,7 @@ namespace GolfStrategyLab.Presentation.Tests
         }
 
         [UnityTest, Order(0)]
-        public IEnumerator PortraitRenderShowsThreeSurfacesAgainstTheBackground() =>
+        public IEnumerator PortraitRenderShowsFourSurfacesAndPracticePerimeter() =>
             CheckOverview(720, 1280, "GSL_TERRAIN_CAPTURE");
 
         [UnityTest]
@@ -112,6 +112,7 @@ namespace GolfStrategyLab.Presentation.Tests
         {
             var terrain = new FlatTestTerrain();
             var landmarks = Components<GolfLandmarksView>().Single();
+            camera.GetComponent<ShortGameCamera>().Select(CameraPreset.Overview);
             var markers = new[] { Part(landmarks, "Ball Marker"), Part(landmarks, "Hole Marker") };
             return RenderView(width, height, outputVariable, true, (image, target, firstFrame) =>
             {
@@ -121,7 +122,7 @@ namespace GolfStrategyLab.Presentation.Tests
                     GroundPixel((terrain.Start.X + terrain.FairwayBounds.MaxX) / 2, terrain.Start.Z),
                     GroundPixel(b.MinX + TerrainMeshBuilder.GridSpacing, b.MinZ + TerrainMeshBuilder.GridSpacing),
                     GroundPixel(10, 2),
-                    image.GetPixel(1, 1)
+                    GroundPixel(b.MinX - .23, b.MinZ + 4)
                 };
                 bool distinct = true;
                 for (int i = 0; i < colors.Length; i++)
@@ -131,7 +132,7 @@ namespace GolfStrategyLab.Presentation.Tests
                     Debug.Log($"GSL_FIRST_FRAME {width}x{height} fiveDistinct={distinct}, samples={string.Join(", ", colors)}");
                 else
                 {
-                    Assert.That(distinct, Is.True, "Settled frame must distinguish four surfaces and background.");
+                    Assert.That(distinct, Is.True, "Settled frame must distinguish four surfaces and the perimeter apron.");
                     CheckMarkerPixels(image, target, markers);
                 }
 
@@ -172,14 +173,14 @@ namespace GolfStrategyLab.Presentation.Tests
                     }
                     int width = maxX - minX + 1;
                     int height = maxY - minY + 1;
-                    float projected = markers[i].bounds.size.x * target.height / (2 * camera.orthographicSize);
+                    float projected = markers[i].transform.localScale.x * target.height / (2 * camera.orthographicSize);
                     Debug.Log($"GSL_MARKER_PIXELS {target.width}x{target.height} {markers[i].name} {width}x{height}");
                     Assert.That(width, Is.EqualTo(projected).Within(2f));
                     Assert.That(height, Is.EqualTo(projected).Within(2f));
                     if (target.width == 720)
                     {
-                        Assert.That(width, Is.InRange(18, 24));
-                        Assert.That(height, Is.InRange(18, 24));
+                        Assert.That(width, Is.EqualTo(15).Within(2));
+                        Assert.That(height, Is.EqualTo(15).Within(2));
                     }
                 }
             }

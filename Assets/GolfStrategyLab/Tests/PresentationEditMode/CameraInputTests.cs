@@ -28,10 +28,12 @@ namespace GolfStrategyLab.Presentation.Tests
             var rig = camera.GetComponent<ShortGameCamera>();
             var events = EventSystem.current;
             Assert.That(events.currentInputModule, Is.TypeOf<InputSystemUIInputModule>());
-            Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Overview));
-            var buttons = Object.FindObjectsByType<Button>();
+            Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Player));
+            rig.Select(CameraPreset.Overview);
+            yield return null;
+            var buttons = Object.FindObjectsByType<Button>(FindObjectsInactive.Include);
             Assert.That(buttons.Count(b => b.transform.parent.name == "Camera Views"), Is.EqualTo(3));
-            Assert.That(buttons.Length, Is.EqualTo(11));
+            Assert.That(buttons.Count(b => b.name.StartsWith("Starting lie ")), Is.EqualTo(3));
             // Route the virtual devices to the batch Game View and pump one real UI event per input state.
             var settings = InputSystem.settings;
             var oldFocus = settings.backgroundBehavior;
@@ -76,11 +78,17 @@ namespace GolfStrategyLab.Presentation.Tests
                 var playbackPanel = Object.FindAnyObjectByType<ShotPlaybackControls>();
                 playbackPanel.enabled = false;
                 playbackPanel.enabled = true;
-                Tap("Shot Preset");
+                Tap("Shot setup");
+                yield return null;
+                Tap("Reference shots");
+                yield return null;
+                Tap("Reference 1");
+                yield return null;
                 Assert.That(playback.Preset, Is.EqualTo(ShotPreset.HighArc));
                 Click("Play Pause");
                 Assert.That(playback.State, Is.EqualTo(PlaybackState.Playing));
                 var shot = playback.Result;
+                yield return null;
                 Tap("Play Pause");
                 Assert.That(playback.State, Is.EqualTo(PlaybackState.Paused));
                 Click("Play Pause");
@@ -88,26 +96,49 @@ namespace GolfStrategyLab.Presentation.Tests
                 Tap("Replay");
                 Assert.That(playback.Result, Is.SameAs(shot));
                 Assert.That(playback.Elapsed, Is.Zero);
+                yield return null;
                 Click("Reset Shot");
                 Assert.That(playback.State, Is.EqualTo(PlaybackState.Ready));
                 Assert.That(playback.Result, Is.Null);
-                Tap("Lie Selection");
-                Click("Lie Selection");
-                Tap("Shot Selection");
-                Click("Shot Strength");
-                Tap("Aim Direction");
+                yield return null;
+                Tap("Shot setup");
+                yield return null;
+                Click("Starting lie 1");
+                Tap("Shot type 2");
+                Click("Power 3");
+                Tap("Aim direction 3");
+                Tap("Apply setup");
+                yield return null;
                 Assert.That(playback.Selection.Lie.ToString(), Is.EqualTo("Rough"));
                 Assert.That(playback.Selection.Shot.ToString(), Is.EqualTo("Pitch"));
                 Assert.That(playback.Selection.Strength, Is.EqualTo(0.75));
                 Assert.That(playback.Selection.Heading, Is.EqualTo(System.Math.PI / 12).Within(1e-12));
                 Tap("Play Pause");
                 Assert.That(playback.Result.Input, Is.SameAs(playback.Selection));
+                yield return null;
                 Click("Player");
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 Assert.That(playback.State, Is.EqualTo(PlaybackState.Playing));
                 Click("Reset Shot");
                 Assert.That(playback.StartPoint().X, Is.EqualTo(7));
+                yield return null;
+                Tap("Shot setup");
+                yield return null;
+                Click("Starting lie 2");
+                Tap("Close setup");
+                Assert.That(playback.Selection.Lie.ToString(), Is.EqualTo("Rough"), "Cancel must keep the committed setup");
+                foreach(int index in new[]{0,2})
+                {
+                    yield return null;
+                    Tap("Shot setup");
+                    yield return null;
+                    Tap("Reference shots");
+                    yield return null;
+                    Tap("Reference "+index);
+                    Assert.That(playback.Selection,Is.Null);
+                    Assert.That((int)playback.Preset,Is.EqualTo(index));
+                }
             }
             finally
             {
@@ -146,6 +177,7 @@ namespace GolfStrategyLab.Presentation.Tests
 
             Vector2 Position(string label)
             {
+                Canvas.ForceUpdateCanvases();
                 var button = buttons.Single(b => b.name == label);
                 var rect = (RectTransform)button.transform;
                 var p = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));

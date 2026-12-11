@@ -22,8 +22,19 @@ namespace GolfStrategyLab.Presentation
             Mesh previous = ownedMesh;
             ownedMesh = TerrainMeshBuilder.Build(Terrain);
             GetComponent<MeshFilter>().sharedMesh = ownedMesh;
+            var terrain = Terrain;
+            var properties = new MaterialPropertyBlock();
+            properties.SetVector("_GreenEllipse", new Vector4((float)terrain.GreenCenter.X, (float)terrain.GreenCenter.Z,
+                (float)terrain.GreenRadiusX, (float)terrain.GreenRadiusZ));
+            properties.SetVector("_FairwayRect", RectVector(terrain.FairwayBounds));
+            properties.SetVector("_BareRect", terrain.IncludesBareGround ? RectVector(terrain.BareGroundBounds) :
+                new Vector4(1,1,-1,-1));
+            GetComponent<MeshRenderer>().SetPropertyBlock(properties);
             Release(previous);
         }
+
+        private static Vector4 RectVector(TerrainBounds b) =>
+            new Vector4((float)b.MinX, (float)b.MinZ, (float)b.MaxX, (float)b.MaxZ);
 
         private void OnDisable()
         {
