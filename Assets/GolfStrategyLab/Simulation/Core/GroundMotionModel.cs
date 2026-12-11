@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace GolfStrategyLab.Simulation.Core
 {
@@ -38,6 +39,28 @@ namespace GolfStrategyLab.Simulation.Core
         public double SpinOnlyDuration => TotalDuration - TranslationDuration;
         public Vector3d SlideDisplacement { get; }
         public Vector3d RollDisplacement { get; }
+
+        public IReadOnlyList<GroundSection> Sections { get; } = Array.Empty<GroundSection>();
+
+        internal GroundMotionResult(BallState initial, List<GroundSection> sections)
+        {
+            Initial = initial;
+            Sections = sections.AsReadOnly();
+            RollingEntry = initial;
+            TranslationStop = initial;
+            foreach (var piece in sections)
+            {
+                if (piece.Phase == ShotPhase.Sliding) RollingEntry = piece.End;
+                if (piece.Phase == ShotPhase.Sliding || piece.Phase == ShotPhase.Rolling) TranslationStop = piece.End;
+            }
+            FinalStop = sections[sections.Count - 1].End;
+            SlideDuration = RollingEntry.Time - initial.Time;
+            RollDuration = TranslationStop.Time - RollingEntry.Time;
+            TranslationDuration = TranslationStop.Time - initial.Time;
+            TotalDuration = FinalStop.Time - initial.Time;
+            SlideDisplacement = RollingEntry.Position - initial.Position;
+            RollDisplacement = TranslationStop.Position - RollingEntry.Position;
+        }
 
         private readonly double spinDuration;
         private readonly Vector3d slideDeltaV;
@@ -92,6 +115,13 @@ namespace GolfStrategyLab.Simulation.Core
                 return FinalStop;
 
             double time = Advance(Initial.Time, elapsedTime);
+            if (Sections.Count > 0)
+            {
+                foreach (var piece in Sections)
+                    if (time < piece.End.Time)
+                        return time == piece.Start.Time ? piece.Start : piece.Solution.Evaluate(time - piece.Solution.Initial.Time);
+                return FinalStop;
+            }
             double wy = VerticalSpin(elapsedTime);
             if (elapsedTime < SlideDuration)
             {

@@ -22,6 +22,7 @@
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/GroundMotionTests.cs" Link="GroundMotionTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/GroundMotionShotTests.cs" Link="GroundMotionShotTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/PuttingModelTests.cs" Link="PuttingModelTests.cs" />
+    <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/SurfaceShotTests.cs" Link="SurfaceShotTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/EditMode/ShotSimulatorTests.cs" Link="ShotSimulatorTests.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/Android/ShotVerification.cs" Link="ShotVerification.cs" />
     <Compile Include="../../Assets/GolfStrategyLab/Tests/PresentationEditMode/PlatformShotVerificationTests.cs" Link="PlatformShotVerificationTests.cs" />

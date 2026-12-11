@@ -7,6 +7,26 @@ namespace GolfStrategyLab.Simulation.Core.Terrain
     {
         public const string EvidenceLevel = "L0";
 
+        public bool IncludesBareGround { get; }
+        public TerrainBounds BareGroundBounds { get; } = new TerrainBounds(8, 12, 0, 4);
+
+        public FlatTestTerrain() : this(false) { }
+
+        public FlatTestTerrain(bool includeBareGround) => IncludesBareGround = includeBareGround;
+
+        public (double X, double Y, double Z) RepresentativeStart(LieType lie)
+        {
+            switch (lie)
+            {
+                case LieType.Fairway: return (0, GroundHeight, 2);
+                case LieType.Rough: return (7, GroundHeight, 2);
+                case LieType.BareGround when IncludesBareGround:
+                    return ((BareGroundBounds.MinX + BareGroundBounds.MaxX) / 2, GroundHeight,
+                            (BareGroundBounds.MinZ + BareGroundBounds.MaxZ) / 2);
+                default: throw new ArgumentOutOfRangeException(nameof(lie));
+            }
+        }
+
         public TerrainBounds Bounds { get; } = new TerrainBounds(-15, 15, -5, 35);
         public TerrainBounds FairwayBounds { get; } = new TerrainBounds(-6, 6, -5, 20);
         public (double X, double Z) GreenCenter => (0, 20);
@@ -26,6 +46,9 @@ namespace GolfStrategyLab.Simulation.Core.Terrain
 
             if (IsOnGreen(x, z))
                 return (GroundHeight, TerrainSurface.Green);
+
+            if (IncludesBareGround && BareGroundBounds.Contains(x, z))
+                return (GroundHeight, TerrainSurface.BareGround);
 
             return (GroundHeight, FairwayBounds.Contains(x, z) ? TerrainSurface.Fairway : TerrainSurface.Rough);
         }

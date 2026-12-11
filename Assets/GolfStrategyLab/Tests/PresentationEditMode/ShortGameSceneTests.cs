@@ -57,13 +57,13 @@ namespace GolfStrategyLab.Presentation.Tests
             scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>()).ToArray();
 
         [Test]
-        public void SceneConnectsTerrainToThreeUrpMaterialsAndADirectionalLight()
+        public void SceneConnectsTerrainToFourUrpMaterialsAndADirectionalLight()
         {
             var view = Components<TerrainMeshView>().Single();
             Assert.That(view.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
             var materials = view.GetComponent<MeshRenderer>().sharedMaterials;
-            Assert.That(materials.Distinct().Count(), Is.EqualTo(3));
-            Assert.That(materials.Length, Is.EqualTo(3));
+            Assert.That(materials.Distinct().Count(), Is.EqualTo(4));
+            Assert.That(materials.Length, Is.EqualTo(4));
             foreach (TerrainSurface surface in Enum.GetValues(typeof(TerrainSurface)))
             {
                 var material = materials[(int)surface];
@@ -120,6 +120,7 @@ namespace GolfStrategyLab.Presentation.Tests
                     GroundPixel(terrain.GreenCenter.X + terrain.GreenRadiusX / 2, terrain.GreenCenter.Z),
                     GroundPixel((terrain.Start.X + terrain.FairwayBounds.MaxX) / 2, terrain.Start.Z),
                     GroundPixel(b.MinX + TerrainMeshBuilder.GridSpacing, b.MinZ + TerrainMeshBuilder.GridSpacing),
+                    GroundPixel(10, 2),
                     image.GetPixel(1, 1)
                 };
                 bool distinct = true;
@@ -127,10 +128,10 @@ namespace GolfStrategyLab.Presentation.Tests
                 for (int j = 0; j < i; j++)
                     distinct &= ((Vector4)(colors[i] - colors[j])).magnitude > 0.05f;
                 if (firstFrame)
-                    Debug.Log($"GSL_FIRST_FRAME {width}x{height} fourDistinct={distinct}, samples={string.Join(", ", colors)}");
+                    Debug.Log($"GSL_FIRST_FRAME {width}x{height} fiveDistinct={distinct}, samples={string.Join(", ", colors)}");
                 else
                 {
-                    Assert.That(distinct, Is.True, "Settled frame must distinguish three surfaces and background.");
+                    Assert.That(distinct, Is.True, "Settled frame must distinguish four surfaces and background.");
                     CheckMarkerPixels(image, target, markers);
                 }
 

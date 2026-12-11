@@ -17,6 +17,7 @@ namespace GolfStrategyLab.Presentation
         private ShotTrajectoryView trajectory;
         private int segmentIndex;
 
+        public ShotInput Selection { get; private set; }
         public ShotPreset Preset { get; private set; }
         public PlaybackState State { get; private set; }
         public ShotResult Result { get; private set; }
@@ -41,13 +42,22 @@ namespace GolfStrategyLab.Presentation
         public void Select(ShotPreset preset)
         {
             if (!Enum.IsDefined(typeof(ShotPreset), preset)) throw new ArgumentOutOfRangeException(nameof(preset));
+            Selection = null;
             Preset = preset;
             ResetPlayback();
         }
 
-        private (double X, double Y, double Z) StartPoint()
+        public void Select(LieType lie, ShotType shot, double strength, double heading)
         {
             var terrain = ShortGameSceneContext.RequireTerrain(context, this);
+            Selection = new ShotInput(lie, shot, terrain.RepresentativeStart(lie), heading, strength);
+            ResetPlayback();
+        }
+
+        public (double X, double Y, double Z) StartPoint()
+        {
+            var terrain = ShortGameSceneContext.RequireTerrain(context, this);
+            if (Selection != null) return Selection.GroundStart;
             return Preset == ShotPreset.Putt ? (0, terrain.GroundHeight, 15) : terrain.Start;
         }
 
@@ -60,13 +70,14 @@ namespace GolfStrategyLab.Presentation
             segmentIndex = 0;
             State = PlaybackState.Ready;
             trajectory?.Clear();
-            if (rig && gameObject.scene.isLoaded) rig.SetPlaybackFraming(false);
+            if (rig && gameObject.scene.isLoaded) rig.SetPlaybackFraming(null);
         }
 
         public void ResetPlayback()
         {
             Clear();
             RestoreStart();
+            rig.SetShotInput(Selection);
             Changed?.Invoke();
         }
 
@@ -90,6 +101,7 @@ namespace GolfStrategyLab.Presentation
         {
             var start = StartPoint();
             var simulator = context.Simulator;
+            if (Selection != null) return simulator.Simulate(Selection, SurfaceProfile.DevelopmentL0, ShotRecording.Trajectory);
             if (Preset == ShotPreset.Putt)
                 return simulator.Putt(start, Math.Sqrt(2 * GroundMotionParameters.DevelopmentL0.RollingDeceleration * 3),
                                       0, PuttingSpin.PureRolling, ShotRecording.Trajectory);
@@ -119,7 +131,7 @@ namespace GolfStrategyLab.Presentation
                     if (trajectory == null) trajectory = new ShotTrajectoryView(transform, pathMaterial);
                     trajectory.Show(shot);
                     Result = shot;
-                    rig.SetPlaybackFraming(true);
+                    rig.SetPlaybackFraming(shot);
                     Replay();
                     return;
                 }

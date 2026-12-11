@@ -27,7 +27,8 @@ namespace GolfStrategyLab.Simulation.Core
             ToGroundEntry(firstContact, groundHeight, parameters, flight, stepSize, null);
 
         internal static BounceResult ToGroundEntry(BallState firstContact, double groundHeight, BounceParameters parameters,
-                                                  AerodynamicFlight flight, double stepSize, Func<BallState, BallState> nextContact)
+                                                  AerodynamicFlight flight, double stepSize, Func<BallState, BallState> nextContact,
+                                                  Func<BallState, ImpactResult> resolve = null)
         {
             if (parameters == null)
                 throw new ArgumentNullException(nameof(parameters));
@@ -42,7 +43,7 @@ namespace GolfStrategyLab.Simulation.Core
             var incoming = firstContact;
             while (true)
             {
-                var impact = ImpactModel.Resolve(incoming, groundHeight, parameters);
+                var impact = resolve == null ? ImpactModel.Resolve(incoming, groundHeight, parameters) : resolve(incoming);
                 impacts.Add(impact);
                 var outgoing = impact.After;
                 var velocity = outgoing.Velocity;

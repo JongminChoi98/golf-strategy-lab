@@ -20,7 +20,8 @@ namespace GolfStrategyLab.Presentation
             double[] zs = GridCoordinates(bounds.MinZ, bounds.MaxZ);
             var vertices = new Vector3[xs.Length * zs.Length];
             var uv = new Vector2[vertices.Length];
-            var triangles = new[] { new List<int>(), new List<int>(), new List<int>() };
+            var triangles = new List<int>[terrain.IncludesBareGround ? 4 : 3];
+            for (int i = 0; i < triangles.Length; i++) triangles[i] = new List<int>();
 
             for (int row = 0; row < zs.Length; row++)
             {

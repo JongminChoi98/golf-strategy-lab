@@ -2,13 +2,13 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**v0.2 development baseline complete.** The physics core simulates flight, bounce, sliding, rolling and putting through final rest on a level plane. The Unity scene plays three synthetic L0 presets, verified on a Galaxy SM-S931N. The baseline is ready for v0.3 lie and shot modeling. See the [baseline review and limitations](docs/DEVELOPMENT_LOG.md#v02-baseline) and [model parameters](docs/ARCHITECTURE.md#v02-model).
+**v0.3 lie and shot selection is available in the Unity Editor.** Choose a starting lie, shot, strength and heading. The core resolves each impact and ground interval against its local surface, including bare ground. All coefficients and launch conditions are synthetic L0 inputs. Android validation for this version is pending. See the [model and inputs](docs/ARCHITECTURE.md#v03-implementation), [development checks and screenshots](docs/DEVELOPMENT_LOG.md#v03-development), and [verified v0.2 device baseline](docs/DEVELOPMENT_LOG.md#v02-baseline).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
 Unity and the standalone .NET Standard 2.1 library compile the same [shot simulator](Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs). The .NET 10 NUnit runner and Unity EditMode run shared physics tests, including flight convergence, impacts, ground motion and putting.
 
-To try playback in the Editor, open ShortGameTest and enter Play Mode. Use the preset button to cycle through Baseline, High arc and Putting. Press Play, switch between Overview, Player and Side, or pause and resume. Replay uses the stored result. Reset returns the ball to the selected starting point. Distances in the panel are horizontal displacements in metres.
+Open ShortGameTest and enter Play Mode. Press **Choose lie** or **Choose shot** to enter the 12-combination comparison. Tap the same control to cycle its value. **Power** selects 0–100% in 25% increments. **Aim** selects a heading from −30° to +30° relative to world +Z. Changing an input returns the ball to its selected start. Press **Play** to calculate, then pause, resume or switch camera views. **Replay** reuses the result. **Reset** clears it. The panel reports horizontal carry, run and total displacement in metres, elapsed time, first landing and final surface. The v0.2 preset button also provides the original three uniform-plane comparisons.
 
 ## Running the core checks
 

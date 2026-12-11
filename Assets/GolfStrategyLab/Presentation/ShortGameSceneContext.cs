@@ -8,7 +8,7 @@ namespace GolfStrategyLab.Presentation
     [DisallowMultipleComponent]
     public sealed class ShortGameSceneContext : MonoBehaviour
     {
-        public FlatTestTerrain Terrain { get; } = new FlatTestTerrain();
+        public FlatTestTerrain Terrain { get; } = new FlatTestTerrain(includeBareGround: true);
         private ShotSimulator simulator;
         public ShotSimulator Simulator => simulator ?? (simulator = new ShotSimulator(new ShotSettings(
             AerodynamicParameters.DevelopmentL0, BounceParameters.DevelopmentL0, GroundMotionParameters.DevelopmentL0, 0.01), Terrain));

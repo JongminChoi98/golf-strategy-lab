@@ -4,6 +4,7 @@ namespace GolfStrategyLab.Simulation.Core.Terrain
     {
         Green,
         Fairway,
-        Rough
+        Rough,
+        BareGround
     }
 }

@@ -178,7 +178,7 @@ namespace GolfStrategyLab.Simulation.Tests
                     result.EvaluateForPlayback(result.Initial.Time + lastElapsed)).Position;
             else
             {
-                var p = shot == ShotPreset.Putt ? (0d, rig.Terrain.GroundHeight, 15d) : rig.Terrain.Start;
+                var p = playback.StartPoint();
                 var centre = GolfEquipmentSpecs.BallCenter(p);
                 expected = new Vector3d(centre.X, centre.Y, centre.Z);
             }

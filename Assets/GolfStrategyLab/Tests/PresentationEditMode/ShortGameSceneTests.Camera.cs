@@ -106,7 +106,7 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(panel.anchorMin, Is.EqualTo(safe.min));
             Assert.That(panel.anchorMax, Is.EqualTo(safe.max));
             Assert.That(content.xMin, Is.EqualTo(safe.xMin));
-            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 166f / 1280).Within(1e-6));
+            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 222f / 1280).Within(1e-6));
             Assert.That(content.yMax, Is.EqualTo(safe.yMax - 80f / 1280).Within(1e-6));
         }
 

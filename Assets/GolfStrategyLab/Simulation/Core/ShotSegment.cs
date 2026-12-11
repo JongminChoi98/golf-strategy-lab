@@ -25,9 +25,12 @@ namespace GolfStrategyLab.Simulation.Core
         }
 
         // Called only inside this segment. Air interpolation is exclusively for playback.
-        internal BallState Evaluate(double time)
+        public BallState Evaluate(double time)
         {
+            if (!double.IsFinite(time) || time < Start.Time || time > End.Time)
+                throw new ArgumentOutOfRangeException(nameof(time));
             if (time == Start.Time) return Start;
+            if (time == End.Time) return End;
             if (ground != null) return ground.Evaluate(time - ground.Initial.Time);
 
             int lo = 0, hi = Samples.Count - 1;

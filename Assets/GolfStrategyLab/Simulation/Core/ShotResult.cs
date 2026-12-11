@@ -28,6 +28,9 @@ namespace GolfStrategyLab.Simulation.Core
 
     public sealed class ShotResult
     {
+        public ShotInput Input { get; }
+        public LaunchConditions? Launch { get; }
+        public SurfaceProfile Profile { get; }
         public BallState Initial { get; }
         public BallState? FirstContact { get; }
         public IReadOnlyList<ImpactResult> Impacts { get; }
@@ -54,8 +57,12 @@ namespace GolfStrategyLab.Simulation.Core
 
         internal ShotResult(BallState initial, BallState? contact, BounceResult bounce, GroundMotionResult ground,
                             ShotSettings settings, double height, FlatTestTerrain terrain, bool leftTerrain,
-                            ShotRecording recording, List<ShotSegment> segments, long evaluations)
+                            ShotRecording recording, List<ShotSegment> segments, long evaluations,
+                            SurfaceProfile profile, ShotInput input, LaunchConditions? launch)
         {
+            Input = input;
+            Launch = launch;
+            Profile = profile;
             Initial = initial;
             FirstContact = contact;
             Impacts = bounce?.Impacts ?? Array.Empty<ImpactResult>();

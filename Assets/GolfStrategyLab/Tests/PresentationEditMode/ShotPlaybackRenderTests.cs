@@ -147,6 +147,94 @@ namespace GolfStrategyLab.Presentation.Tests
             finally { ShaderUtil.allowAsyncCompilation = oldAsync; }
         }
 
+        [UnityTest]
+        public IEnumerator CustomSelectionRendersAcrossSurfaceBoundariesAndLayouts()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var camera = Camera.main;
+            var rig = camera.GetComponent<ShortGameCamera>();
+            var player = Object.FindAnyObjectByType<ShotPlaybackController>();
+            var controls = Object.FindAnyObjectByType<CameraPresetControls>();
+            var board = Object.FindAnyObjectByType<ShotPlaybackControls>();
+            var landmarks = Object.FindAnyObjectByType<GolfLandmarksView>();
+            var output = Environment.GetEnvironmentVariable("GSL_SURFACE_CAPTURES");
+            foreach (var size in new[] {new Vector2Int(720,1280), new Vector2Int(1280,720), new Vector2Int(1080,2340)})
+            {
+                var target = RenderTexture.GetTemporary(size.x,size.y,24,RenderTextureFormat.ARGB32);
+                var image = new Texture2D(size.x,size.y,TextureFormat.RGB24,false);
+                var previous = RenderTexture.active;
+                try
+                {
+                    camera.targetTexture = target;
+                    var lie = size.x == 720 ? LieType.BareGround : size.x == 1280 ? LieType.Fairway : LieType.Rough;
+                    var type = size.x == 720 ? ShotType.BumpAndRun : size.x == 1280 ? ShotType.Lob : ShotType.Pitch;
+                    player.Select(lie,type,0.75,0);
+                    player.Toggle();
+                    var shot = player.Result;
+                    Assert.That(shot.Input.Lie, Is.EqualTo(lie));
+                    foreach (var piece in shot.GroundMotion.Sections)
+                    {
+                        player.Replay();
+                        double t = (piece.Start.Time + piece.End.Time) / 2;
+                        player.Advance(t);
+                        var p = shot.EvaluateForPlayback(t).Position;
+                        Assert.That(landmarks.CurrentBallCenter, Is.EqualTo((p.X,p.Y,p.Z)));
+                    }
+                    var view = size.x == 720 ? CameraPreset.Overview : size.x == 1280 ? CameraPreset.Side : CameraPreset.Player;
+                    rig.Select(view);
+                    player.Replay();
+                    player.Advance(view == CameraPreset.Side ? shot.FirstContact.Value.Time * 0.5 : shot.RollingEntry.Time + 0.2);
+                    player.Toggle();
+                    rig.Fit();
+                    var content = controls.Layout(view,new Rect(0,0,1,1),size);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    Assert.That(player.State, Is.EqualTo(PlaybackState.Paused));
+                    Assert.That(player.Result, Is.SameAs(shot));
+                    foreach (var segment in shot.Segments)
+                    foreach (var sample in segment.Samples)
+                    {
+                        var p = sample.Position;
+                        var uv = camera.WorldToViewportPoint(new Vector3((float)p.X,(float)p.Y,(float)p.Z));
+                        Assert.That(uv.z > 0 && content.Contains(uv), Is.True, $"{view} {size} {uv} outside {content}");
+                    }
+                    var buttons = board.GetComponentsInChildren<Button>();
+                    Assert.That(buttons.Length, Is.EqualTo(8));
+                    var occupied = new System.Collections.Generic.List<Rect>();
+                    foreach (var button in buttons)
+                    {
+                        var corners = new Vector3[4];
+                        ((RectTransform)button.transform).GetWorldCorners(corners);
+                        var a = camera.WorldToViewportPoint(corners[0]);
+                        var b = camera.WorldToViewportPoint(corners[2]);
+                        var rect = Rect.MinMaxRect(a.x,a.y,b.x,b.y);
+                        Assert.That(a.x >= 0 && b.x <= 1 && a.y >= 0 && b.y <= content.yMin, Is.True);
+                        Assert.That(occupied.Exists(r => r.Overlaps(rect)), Is.False);
+                        occupied.Add(rect);
+                    }
+                    RenderPipeline.SubmitRenderRequest(camera,new RenderPipeline.StandardRequest {destination=target});
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0,0,size.x,size.y),0,0);
+                    image.Apply();
+                    StringAssert.Contains($"Stop {shot.FinalSurface}",board.transform.Find("Shot Status").GetComponent<Text>().text);
+                    if (!string.IsNullOrEmpty(output))
+                    {
+                        Directory.CreateDirectory(output);
+                        File.WriteAllBytes(Path.Combine(output,$"{view}-{size.x}x{size.y}.png"),image.EncodeToPNG());
+                    }
+                }
+                finally
+                {
+                    camera.targetTexture = null;
+                    RenderTexture.active = previous;
+                    RenderTexture.ReleaseTemporary(target);
+                    Object.Destroy(image);
+                }
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator ExitScene()
         {

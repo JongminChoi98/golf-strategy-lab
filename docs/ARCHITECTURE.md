@@ -276,7 +276,7 @@ Play/Pause/Resume은 하나의 버튼이다. Replay는 같은 결과로 시각�
 
 ## v0.3 설계안 · 출발 라이, 샷 선택, 접촉 표면
 
-**Step 3.1의 제안이며 구현 전이다.** 출발 라이는 공이 어떤 조건으로 움직이기 시작하는지 결정한다. 그 뒤의 반발·마찰·구름은 공이 실제로 접촉한 위치의 표면에 따른다. 예를 들어 Rough에서 Pitch를 해 Green에 처음 떨어지면 발사 조건에는 Rough/Pitch를, 첫 충돌에는 Green을 적용한다. 다음 바운스가 Fairway에 떨어지면 그 충돌부터 Fairway를 조회한다. 같은 입력·설정 버전은 하나의 결정적인 샷을 만든다. [요구사항과 DEC-02](REQUIREMENTS.md#v02-acceptance) · [단계별 구현 계획](ROADMAP.md#v03-steps)
+**Step 3.1에서 검토한 설계 이력.** 채택한 값과 실행 계약은 [v0.3 구현](#v03-implementation)에 기록한다. 출발 라이는 공이 어떤 조건으로 움직이기 시작하는지 결정한다. 그 뒤의 반발·마찰·구름은 공이 실제로 접촉한 위치의 표면에 따른다. 예를 들어 Rough에서 Pitch를 해 Green에 처음 떨어지면 발사 조건에는 Rough/Pitch를, 첫 충돌에는 Green을 적용한다. 다음 바운스가 Fairway에 떨어지면 그 충돌부터 Fairway를 조회한다. 같은 입력·설정 버전은 하나의 결정적인 샷을 만든다. [요구사항과 DEC-02](REQUIREMENTS.md#v02-acceptance) · [단계별 구현 계획](ROADMAP.md#v03-steps)
 
 ### 기존 코드에서 달라질 지점
 
@@ -346,6 +346,44 @@ Play/Pause/Resume은 하나의 버튼이다. Replay는 같은 결과로 시각�
 | 지면 연구 | 그린 충돌 연구의 착지·이탈 속도와 스핀은 e·접선 충격 검토에, 수평 구름 연구는 유효 감속도의 단순화 한계 검토에 사용한다. [Biber 등](https://doi.org/10.1007/s12283-023-00442-4) · [Penner](https://doi.org/10.1139/p01-137) | 표면별 충돌 전후 선속도·스핀, 미끄러짐 종료 시각, 순수 구름 시간·거리, 수직축 스핀 감쇠를 분리 측정. 최종 거리 하나로 다섯 계수를 식별하기 어렵다. |
 
 프로파일마다 기호·단위·적용 샷/표면·유효 범위·출처/버전·L0–L3 등급을 추적한다. 문헌·측정 정의를 확인한 범위만 참고 근거(L1)로 연결하며 초기 중립값과 비교용 차등값은 L0로 표시한다. 자료 재배포 권한도 별도로 확인한다. 기하 후보·강도 곡선·라이 상호작용·네 물성 세트·경계 수치 정책·지형 밖 처리의 최종 채택은 해당 단계의 결정 사항이다. DEC-02의 [v0.2 확정 범위](#v02-model)는 유지한다. 자체 데이터 보정(L2)과 독립 자료 검증(L3)은 v0.7에서 수행한다.
+
+<a id="v03-implementation"></a>
+
+## v0.3 구현 · 샷 입력과 위치별 물성
+
+Scene은 맨땅을 활성화한 `FlatTestTerrain(true)` 한 개를 소유한다. 기존 기본 생성자는 세 표면을 유지한다. 두 레이아웃의 지형은 30 × 40 m, 지면 Y=0, 홀 (0,0,20)으로 같다. 확장 레이아웃은 Green → BareGround → Fairway → Rough 순으로 닫힌 영역을 판정한다. 맨땅은 X=[8,12], Z=[0,4]이다. 대표 지면 출발점은 Fairway (0,0,2), Rough (7,0,2), BareGround (10,0,2)이다. 확장 Mesh는 같은 코어의 삼각형 중심을 조회한다. [지형](../Assets/GolfStrategyLab/Simulation/Core/Terrain/FlatTestTerrain.cs) · [Mesh](../Assets/GolfStrategyLab/Presentation/TerrainMeshBuilder.cs)
+
+**초기 상태.** `ShotInput.Launch()`는 선택한 라이·샷, 지면 좌표, 강도 q와 방향 φ로부터 속력·발사각·방향·초기 BallState를 만든다. q는 [0,1]이며 볼 속력은 q × 샷 기준 속력 × 라이 속력비다. 공중 샷의 각도는 기준각 + 라이 각도차, 백스핀 크기는 q × 기준 rpm × 라이 스핀비다. 세계 각속도는 (−cosφ, 0, sinφ) × rpm × 2π/60 rad/s다. φ는 +Z에서 +X 쪽으로 증가한다. Putting은 수직 속도 0, `PuttingModel.CreateInitial`의 PureRolling을 사용한다. q=0에서는 초기 운동이 없다. [샷 입력과 발사 조건](../Assets/GolfStrategyLab/Simulation/Core/ShotInput.cs) · [퍼팅](../Assets/GolfStrategyLab/Simulation/Core/PuttingModel.cs)
+
+| 샷 | 기준 볼 속력 (m/s) | 기준각 (°) | 기준 백스핀 (rpm) |
+| --- | ---: | ---: | ---: |
+| Putting | 3 | 0 | 순수 구름 속도에서 계산 |
+| BumpAndRun | 6 | 15 | 1000 |
+| Pitch | 8 | 35 | 2400 |
+| Lob | 9 | 55 | 3600 |
+
+| 출발 라이 | 볼 속력비 | 공중 샷 각도차 (°) | 공중 샷 스핀비 |
+| --- | ---: | ---: | ---: |
+| Fairway | 1.00 | 0 | 1.00 |
+| Rough | 0.85 | +3 | 0.70 |
+| BareGround | 1.05 | −2 | 0.90 |
+
+**표면 물성.** `surface-l0-v1`는 네 행이 모두 필요한 불변 프로파일이다. Fairway는 v0.2 비교값을 사용한다. 나머지 행은 반발과 정지 위치의 차이를 재현하기 위한 합성 조건이다. 관성모멘트·반발 종료 기준·충돌 상한·공기력·비행 간격은 [v0.2 계약](#v02-model)을 따른다. [SurfaceProfile](../Assets/GolfStrategyLab/Simulation/Core/SurfaceProfile.cs)
+
+| 접촉 표면 | 반발 e | 충돌 μ | 미끄러짐 μ | 구름 감속도 (m/s²) | 수직축 감속도 (rad/s²) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Green | 0.35 | 0.28 | 0.21 | 0.48 | 16 |
+| Fairway | 0.40 | 0.30 | 0.25 | 0.60 | 20 |
+| Rough | 0.27 | 0.42 | 0.34 | 1.05 | 28 |
+| BareGround | 0.52 | 0.24 | 0.18 | 0.52 | 14 |
+
+`ShotSimulator.Simulate(ShotInput, SurfaceProfile, mode)`는 시작점의 높이·실제 표면과 선택 라이의 일치를 확인한다. `SimulateOnSurfaces(BallState, …)`는 이미 생성한 상태와 표면 프로파일을 결합한다. 그린 위에서 `PuttingModel.CreateInitial`로 만든 상태도 이 경로에 전달할 수 있다. 기존 `Simulate(BallState, mode)`와 `Putt`는 균일 물성을 유지한다. `ShotResult`는 선택 입력, 발사 조건, 프로파일, 각 충돌의 표면·물성, 지면 구간의 시작·종료 상태·물성을 보존한다. Summary에도 사건 이력이 있고 Trajectory는 비행 표본과 시간별 재생을 더한다. [통합 엔진](../Assets/GolfStrategyLab/Simulation/Core/ShotSimulator.cs)
+
+**경계 처리.** 매 충돌은 해당 좌표의 닫힌 표면을 사용한다. 지면에서는 균일 해의 미끄러짐·구름 각각에 대해 정규화 시간 u∈[0,1]의 2차 위치식을 직사각형 변과 그린 타원에 대입한다. 최대 4차 다항식의 도함수 근으로 단조 구간을 나누고 부호가 변하는 근을 최대 64회 이분한다. 열린 구간의 중점으로 실제 표면 변화를 구별하므로 접선, 모서리, 방향 반전 및 원래 표면으로의 재진입을 처리한다. 경계의 점 분류와 이동 직후 구간의 물성은 다를 수 있다. 같은 경계 재검출을 막기 위해 상수항 차이는 좌표 규모의 8 machine epsilon 이내, 구간 분할 시각은 정규화 시간 2×10⁻¹⁴ 이내를 합친다. 이 해상도보다 좁은 교차의 식별은 보장하지 않는다. [경계 탐색](../Assets/GolfStrategyLab/Simulation/Core/Terrain/GroundSurfaceCrossing.cs)
+
+유효 교차에서 해를 자르고 같은 시각·중심·속도·각속도로 다음 해를 시작한다. 위치를 밀어내지 않는다. 정지 위치의 잔여 수직축 스핀에는 그 점의 물성을 사용한다. 계산 시도 128회 초과나 표현할 수 없는 교차 시각은 오류다. 지형 밖에서는 샷 설정의 균일 물성으로 계속 계산하고 `PathLeftTestTerrain`을 보존한다. 공중 이탈 감시는 기존 적분 표본 기준이다. Unity는 지면 구간마다 해당 해를 조회해 선과 공을 표시한다. 카메라 구도 및 재생 속도가 계산 결과를 바꾸지 않는다. [구간 계산](../Assets/GolfStrategyLab/Simulation/Core/SurfaceGroundMotion.cs) · [궤적 표시](../Assets/GolfStrategyLab/Presentation/ShotTrajectoryView.cs)
+
+DEC-02에서 채택한 범위는 위 계산 계약과 개발 비교용 L0 값이다. 발사 속력은 볼의 속력이고 각도는 실제 운동의 초기 방향이다. 스윙·클럽 임팩트, 실제 잔디 물성, 홀 포획 및 샷 추천은 모델 범위 밖이다. 문헌은 비교할 변수와 단순화의 한계를 제공한다. USGA의 라이별 발사 시험, 충돌 전후 운동 측정, 수평 구름 연구의 측정값을 위 표에 피팅하지 않았다. 표면·샷별 반복 실측과 독립 검증은 v0.7에 남는다. [USGA Appendix A](https://www.usga.org/content/dam/usga/pdf/Equipment/USGA_interim-spin-generation_2006.pdf) · [Biber 등의 바운스 실험](https://arxiv.org/abs/2302.02758) · [Penner의 퍼팅 연구](https://doi.org/10.1139/p01-137)
 
 ## 모듈 책임
 

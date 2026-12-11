@@ -136,6 +136,32 @@ namespace GolfStrategyLab.Presentation.Tests
         }
 
         [Test]
+        public void ExtendedLayoutCentroidsMatchFourSurfacesAndPreserveTheSharedGrid()
+        {
+            var extended = new FlatTestTerrain(true);
+            var four = TerrainMeshBuilder.Build(extended);
+            try
+            {
+                Assert.That(four.vertexCount, Is.EqualTo(mesh.vertexCount));
+                var vertices = four.vertices;
+                var expected = new[] { 8056, 6720, 23112, 512 };
+                Assert.That(four.subMeshCount, Is.EqualTo(expected.Length));
+                for (int s = 0; s < expected.Length; s++)
+                {
+                    var indices = four.GetTriangles(s);
+                    Assert.That(indices.Length, Is.EqualTo(3 * expected[s]));
+                    for (int i = 0; i < indices.Length; i += 3)
+                    {
+                        var sum = vertices[indices[i]] + vertices[indices[i+1]] + vertices[indices[i+2]];
+                        if ((int)extended.Sample(sum.x / 3d, sum.z / 3d).Value.Surface != s)
+                            Assert.Fail($"Wrong surface in submesh {s} at triangle {i/3}");
+                    }
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(four); }
+        }
+
+        [Test]
         public void ViewReleasesOwnedMeshesAcrossRebuildDisableAndDestruction()
         {
             var go = new GameObject("Terrain mesh lifetime test");

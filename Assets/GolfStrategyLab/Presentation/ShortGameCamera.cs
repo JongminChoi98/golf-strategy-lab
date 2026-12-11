@@ -1,4 +1,5 @@
 using System;
+using GolfStrategyLab.Simulation.Core;
 using GolfStrategyLab.Simulation.Core.Terrain;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -19,12 +20,19 @@ namespace GolfStrategyLab.Presentation
         private Vector2Int lastSize;
         private Rect lastSafeArea;
         private float lastMarkerPixels;
-        private bool playbackFraming;
-
-        internal void SetPlaybackFraming(bool active)
+        private ShotResult playbackPath;
+        private ShotInput input;
+        internal void SetShotInput(ShotInput selection)
         {
-            if (playbackFraming == active) return;
-            playbackFraming = active;
+            if (input == selection) return;
+            input = selection;
+            Fit();
+        }
+
+        internal void SetPlaybackFraming(ShotResult path)
+        {
+            if (playbackPath == path) return;
+            playbackPath = path;
             Fit();
         }
 
@@ -85,6 +93,12 @@ namespace GolfStrategyLab.Presentation
             var b = terrain.Bounds;
             var start = SceneCoordinates.ToVector3(terrain.Start);
             var hole = SceneCoordinates.ToVector3(terrain.Hole);
+            if (input != null)
+            {
+                float referenceLength = Vector3.Distance(start, hole);
+                start = SceneCoordinates.ToVector3(input.GroundStart);
+                hole = start + new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading)) * referenceLength;
+            }
             Vector3 forward = (hole - start).normalized;
             float width = (float)(b.MaxX - b.MinX);
             float length = (float)(b.MaxZ - b.MinZ);
@@ -101,7 +115,7 @@ namespace GolfStrategyLab.Presentation
                     lens.fieldOfView = 50;
                     Vector3 eye = start - 3 * forward + 1.6f * Vector3.up;
                     // A fixed offset separates the outgoing and returning arcs in the player projection.
-                    if (playbackFraming) eye -= Vector3.Cross(Vector3.up, forward) * 1.1f;
+                    if (playbackPath != null) eye -= Vector3.Cross(Vector3.up, forward) * 1.1f;
                     // Place the grounded start above the playback panel, retaining the fixed eye and FOV.
                     float startElevation = -Mathf.Atan2(1.6f, 3f);
                     float rayAngle = Mathf.Atan((2 * (content.yMin + 0.055f) - 1) * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2));
@@ -120,6 +134,8 @@ namespace GolfStrategyLab.Presentation
                 default:
                     throw new ArgumentOutOfRangeException(nameof(Selected));
             }
+            if (playbackPath != null && Selected != CameraPreset.Overview)
+                FitRecordedPath(content, aspect);
             markerArea = content;
             RefreshMarkers();
 
@@ -131,6 +147,35 @@ namespace GolfStrategyLab.Presentation
                 transform.position += (0.5f - content.center.x) * 2 * size * aspect * transform.right
                     + (0.5f - content.center.y) * 2 * size * transform.up;
             }
+        }
+
+        // Fit once per shot/view/layout. Keep the optical axis, FOV and the usable screen centre.
+        private void FitRecordedPath(Rect content, float aspect)
+        {
+            float extentX = content.width * 0.47f;
+            float extentY = content.height * 0.47f;
+            float tangent = Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2);
+            float retreat = 0;
+            float zoom = 1;
+            foreach (var segment in playbackPath.Segments)
+            foreach (var sample in segment.Samples)
+            {
+                var p = sample.Position;
+                var uv = lens.WorldToViewportPoint(SceneCoordinates.ToVector3((p.X,p.Y,p.Z)));
+                float ratio = Mathf.Max(Mathf.Abs(uv.x - content.center.x) / extentX,
+                                        Mathf.Abs(uv.y - content.center.y) / extentY);
+                if (lens.orthographic) zoom = Mathf.Max(zoom, ratio);
+                else retreat = Mathf.Max(retreat, (ratio - 1) * uv.z);
+            }
+            Vector3 centreOffset = (2*content.center.x - 1)*aspect*transform.right +
+                                   (2*content.center.y - 1)*transform.up;
+            if (lens.orthographic)
+            {
+                float size = lens.orthographicSize;
+                transform.position -= centreOffset * (size * (zoom - 1));
+                lens.orthographicSize = size * zoom;
+            }
+            else transform.position -= retreat * (transform.forward + tangent*centreOffset);
         }
 
         private void RefreshMarkers()

@@ -14,6 +14,12 @@ namespace GolfStrategyLab.Simulation.Core
         public static GroundMotionResult ToRest((double X, double Y, double Z) groundStart, double speed,
                                                 double heading, PuttingSpin spin, GroundMotionParameters parameters)
         {
+            return GroundMotionModel.ToRest(CreateInitial(groundStart, speed, heading, spin), groundStart.Y, parameters);
+        }
+
+        public static BallState CreateInitial((double X, double Y, double Z) groundStart, double speed,
+                                              double heading, PuttingSpin spin)
+        {
             var centre = GolfEquipmentSpecs.BallCenter(groundStart);
             var velocity = LaunchVelocity.FromAngles(speed, 0, heading);
             Vector3d angularVelocity;
@@ -29,8 +35,7 @@ namespace GolfStrategyLab.Simulation.Core
                     throw new ArgumentOutOfRangeException(nameof(spin));
             }
 
-            var initial = new BallState(0, new Vector3d(centre.X, centre.Y, centre.Z), velocity, angularVelocity);
-            return GroundMotionModel.ToRest(initial, groundStart.Y, parameters);
+            return new BallState(0, new Vector3d(centre.X, centre.Y, centre.Z), velocity, angularVelocity);
         }
     }
 }

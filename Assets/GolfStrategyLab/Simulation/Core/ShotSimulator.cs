@@ -10,6 +10,7 @@ namespace GolfStrategyLab.Simulation.Core
         private readonly AerodynamicFlight flight;
         private readonly double height;
         private readonly FlatTestTerrain terrain;
+        private readonly SurfaceProperties outside;
 
         public ShotSimulator(ShotSettings settings, double groundHeight = 0)
         {
@@ -24,9 +25,37 @@ namespace GolfStrategyLab.Simulation.Core
             : this(settings, (terrain ?? throw new ArgumentNullException(nameof(terrain))).GroundHeight)
         {
             this.terrain = terrain;
+            outside = new SurfaceProperties(settings.Bounce.Restitution, settings.Bounce.Friction, settings.Ground);
+        }
+
+        public ShotResult Simulate(ShotInput input, SurfaceProfile profile, ShotRecording mode = ShotRecording.Summary)
+        {
+            if (input == null) throw new ArgumentNullException(nameof(input));
+            RequireProfile(profile);
+            var p = input.GroundStart;
+            if (p.Y != height || terrain.Sample(p.X, p.Z)?.Surface != input.StartSurface)
+                throw new ArgumentException("Selected lie must match the ground start.", nameof(input));
+            var launch = input.Launch();
+            return SimulateCore(launch.Initial, mode, profile, input, launch);
+        }
+
+        public ShotResult SimulateOnSurfaces(BallState initial, SurfaceProfile profile, ShotRecording mode = ShotRecording.Summary)
+        {
+            RequireProfile(profile);
+            return SimulateCore(initial, mode, profile);
+        }
+
+        private void RequireProfile(SurfaceProfile profile)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            if (terrain == null) throw new InvalidOperationException("Surface-aware shots require a terrain.");
         }
 
         public ShotResult Simulate(BallState initial, ShotRecording mode = ShotRecording.Summary)
+            => SimulateCore(initial, mode, null);
+
+        private ShotResult SimulateCore(BallState initial, ShotRecording mode, SurfaceProfile profile,
+                                        ShotInput input = null, LaunchConditions? launch = null)
         {
             var path = Begin(initial.Position.X, initial.Position.Z, mode);
             BallState? contact = null;
@@ -36,10 +65,19 @@ namespace GolfStrategyLab.Simulation.Core
             {
                 contact = path.Fly(initial, ShotPhase.Flight);
                 bounce = BounceModel.ToGroundEntry(contact.Value, height, settings.Bounce, flight, settings.StepSize,
-                                                  outgoing => path.Fly(outgoing, ShotPhase.Bounce));
+                                                  outgoing => path.Fly(outgoing, ShotPhase.Bounce), profile == null ? (Func<BallState, ImpactResult>)null : Resolve);
                 entry = bounce.GroundEntry;
             }
-            return path.Finish(initial, contact, bounce, GroundMotionModel.ToRest(entry, height, settings.Ground));
+            var ground = profile == null ? GroundMotionModel.ToRest(entry, height, settings.Ground) :
+                SurfaceGroundMotion.ToRest(entry, terrain, profile, outside);
+            return path.Finish(initial, contact, bounce, ground, profile, input, launch);
+
+            ImpactResult Resolve(BallState incoming)
+            {
+                var surface = terrain.Sample(incoming.Position.X, incoming.Position.Z)?.Surface;
+                var properties = surface.HasValue ? profile[surface.Value] : outside;
+                return ImpactModel.Resolve(incoming, height, properties.Restitution, properties.ImpactFriction, surface, properties);
+            }
         }
 
         public ShotResult Putt((double X, double Y, double Z) groundStart, double speed, double heading,
@@ -105,9 +143,18 @@ namespace GolfStrategyLab.Simulation.Core
                     leftTerrain = true;
             }
 
-            internal ShotResult Finish(BallState initial, BallState? contact, BounceResult bounce, GroundMotionResult ground)
+            internal ShotResult Finish(BallState initial, BallState? contact, BounceResult bounce, GroundMotionResult ground,
+                                       SurfaceProfile profile = null, ShotInput input = null, LaunchConditions? launch = null)
             {
-                if (simulator.terrain != null)
+                if (profile != null)
+                {
+                    foreach (var piece in ground.Sections)
+                    {
+                        if (!piece.Surface.HasValue) leftTerrain = true;
+                        segments?.Add(new ShotSegment(piece.Phase, piece.Start, piece.End, piece.Solution));
+                    }
+                }
+                else if (simulator.terrain != null)
                 {
                     Check(ground.Initial.Position);
                     Check(ground.RollingEntry.Position);
@@ -118,7 +165,7 @@ namespace GolfStrategyLab.Simulation.Core
                     if (extremumZ.HasValue) Check(extremumZ.Value);
                 }
 
-                if (segments != null)
+                if (segments != null && profile == null)
                 {
                     AddGroundPhase(ShotPhase.Sliding, ground.Initial, ground.RollingEntry, ground);
                     AddGroundPhase(ShotPhase.Rolling, ground.RollingEntry, ground.TranslationStop, ground);
@@ -126,7 +173,7 @@ namespace GolfStrategyLab.Simulation.Core
                     segments.Add(new ShotSegment(ShotPhase.Rest, ground.FinalStop, ground.FinalStop, ground));
                 }
                 return new ShotResult(initial, contact, bounce, ground, simulator.settings, simulator.height,
-                                      simulator.terrain, leftTerrain, mode, segments, evaluations);
+                                      simulator.terrain, leftTerrain, mode, segments, evaluations, profile, input, launch);
             }
 
             private void AddGroundPhase(ShotPhase phase, BallState start, BallState end, GroundMotionResult ground)

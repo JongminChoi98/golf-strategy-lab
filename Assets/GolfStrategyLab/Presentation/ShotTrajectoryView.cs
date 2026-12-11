@@ -45,7 +45,7 @@ namespace GolfStrategyLab.Presentation
                     for (int i = 0; i < segment.Samples.Count; i++)
                         line.SetPosition(i, Position(segment.Samples[i]));
                 }
-                else DrawGround(line, shot.GroundMotion, slide);
+                else DrawGround(line, segment, slide);
             }
 
             if (shot.FirstContact.HasValue) Mark("First landing", shot.FirstContact.Value, 3, new Color32(255, 173, 64, 255));
@@ -55,26 +55,26 @@ namespace GolfStrategyLab.Presentation
         private static Vector3 Position(BallState state) =>
             SceneCoordinates.ToVector3((state.Position.X, state.Position.Y, state.Position.Z));
 
-        private static void DrawGround(LineRenderer line, GroundMotionResult ground, bool sliding)
+        private static void DrawGround(LineRenderer line, ShotSegment segment, bool sliding)
         {
-            double start = sliding ? 0 : ground.SlideDuration;
-            double duration = sliding ? ground.SlideDuration : ground.RollDuration;
+            double start = segment.Start.Time;
+            double duration = segment.End.Time - start;
             int intervals = Math.Max(2, (int)Math.Min(4094, Math.Ceiling(duration * 60)));
             var fractions = new List<double>(intervals + 3);
             for (int i = 0; i <= intervals; i++) fractions.Add((double)i / intervals);
             if (sliding)
             {
                 // Include the turns of both horizontal coordinates even between regular display samples.
-                AddTurn(ground.Initial.Velocity.X, ground.RollingEntry.Velocity.X);
-                AddTurn(ground.Initial.Velocity.Z, ground.RollingEntry.Velocity.Z);
+                AddTurn(segment.Start.Velocity.X, segment.End.Velocity.X);
+                AddTurn(segment.Start.Velocity.Z, segment.End.Velocity.Z);
                 fractions.Sort();
             }
             line.positionCount = fractions.Count;
             for (int i = 0; i < fractions.Count; i++)
             {
-                var state = i == 0 ? (sliding ? ground.Initial : ground.RollingEntry) :
-                            i == fractions.Count - 1 ? (sliding ? ground.RollingEntry : ground.TranslationStop) :
-                            ground.Evaluate(start + duration * fractions[i]);
+                var state = i == 0 ? segment.Start :
+                            i == fractions.Count - 1 ? segment.End :
+                            segment.Evaluate(start + duration * fractions[i]);
                 line.SetPosition(i, Position(state));
             }
 

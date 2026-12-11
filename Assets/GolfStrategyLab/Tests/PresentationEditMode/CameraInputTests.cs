@@ -31,7 +31,7 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(rig.Selected, Is.EqualTo(CameraPreset.Overview));
             var buttons = Object.FindObjectsByType<Button>();
             Assert.That(buttons.Count(b => b.transform.parent.name == "Camera Views"), Is.EqualTo(3));
-            Assert.That(buttons.Length, Is.EqualTo(7));
+            Assert.That(buttons.Length, Is.EqualTo(11));
             // Route the virtual devices to the batch Game View and pump one real UI event per input state.
             var settings = InputSystem.settings;
             var oldFocus = settings.backgroundBehavior;
@@ -91,6 +91,23 @@ namespace GolfStrategyLab.Presentation.Tests
                 Click("Reset Shot");
                 Assert.That(playback.State, Is.EqualTo(PlaybackState.Ready));
                 Assert.That(playback.Result, Is.Null);
+                Tap("Lie Selection");
+                Click("Lie Selection");
+                Tap("Shot Selection");
+                Click("Shot Strength");
+                Tap("Aim Direction");
+                Assert.That(playback.Selection.Lie.ToString(), Is.EqualTo("Rough"));
+                Assert.That(playback.Selection.Shot.ToString(), Is.EqualTo("Pitch"));
+                Assert.That(playback.Selection.Strength, Is.EqualTo(0.75));
+                Assert.That(playback.Selection.Heading, Is.EqualTo(System.Math.PI / 12).Within(1e-12));
+                Tap("Play Pause");
+                Assert.That(playback.Result.Input, Is.SameAs(playback.Selection));
+                Click("Player");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.That(playback.State, Is.EqualTo(PlaybackState.Playing));
+                Click("Reset Shot");
+                Assert.That(playback.StartPoint().X, Is.EqualTo(7));
             }
             finally
             {
