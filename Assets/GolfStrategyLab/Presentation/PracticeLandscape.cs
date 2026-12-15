@@ -82,7 +82,9 @@ namespace GolfStrategyLab.Presentation
                     float slope = (Elevation(p + new Vector3(.7f, 0, -.4f), offset) - Elevation(p, offset)) / .8f;
                     float aspectLight = Mathf.Clamp(.97f - slope * .28f, .79f, 1.11f);
                     var tint = (Color)palette[ring] * (.92f + .13f * undulation) * aspectLight;
-                    Add(p, tint, Vector2.zero);
+                    // The untextured apron is the only part allowed to extend below a Side view.
+                    // Store its base elevation separately from the scenery's raised vertices.
+                    Add(p, tint, new Vector2(-1, centre.y));
                     if (ring == 0)
                         continue;
                     int previous = (ring - 1) * slices + i, next = (ring - 1) * slices + (i + 1) % slices;

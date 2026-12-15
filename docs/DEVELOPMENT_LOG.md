@@ -925,3 +925,77 @@ v0.2 세로 Side의 Playing은 29.997–30.013 FPS, P95 33.758–33.889 ms였다
 | 1080×2340 Player, Rough/Pitch 75%, 0°, 구름 진입 후 0.2초 | [v0.3 원본](evidence/v0.3-editor/Player-1080x2340.png) · [개선 원본](evidence/practice-range-2026-12-15/rough-pitch-player.png) · [두 화면의 축소 비교](evidence/practice-range-2026-12-15/comparison.png) |
 
 비교한 두 화면의 수치는 Carry 2.57 m, Run 2.33 m, Total 4.89 m, Time 2.74 s로 동일하다. [전체 Unity 테스트](../README.md)를 실행할 때 `GSL_PRACTICE_CAPTURES`를 외부 폴더로 지정하면 위 01–10번 장면을, `GSL_SURFACE_CAPTURES`를 지정하면 비교용 Player 등 세 시점의 원본을 얻을 수 있다.
+
+<a id="practice-android"></a>
+
+## 2026-12-15 · 3D 연습장·모바일 조작 Android 실기기 검증
+
+### 대상과 재현 조건
+
+- 물리 기준선 `5704b6ea07a1f36668f73b5523c99f557d9cc24b`, 초기 빌드 소스 `86105491a64847353ddd13ed6b442add279193f0`이다. 최종 APK는 해당 커밋에 배경 셰이더·장식 Mesh·표시 회귀 검사 변경분을 적용한 상태에서 생성했다. [v0.3 기기 기준선](#v03-baseline) · [Editor 화면과 테스트](#range-review) · [표현 계약](ARCHITECTURE.md#practice-presentation)
+- SM-S931N, Android 17/API 37, arm64-v8a, 세로 1080×2340·가로 2340×1080, Vulkan. Unity 6000.6.11f1·URP 17.6.0, ARM64/IL2CPP Development, 첫 Scene은 ShortGameTest다. 개발 플레이어는 `targetFrameRate=-1`이다. 일반 실행과 `gslVerify` 진단을 구분했다. [빌드 및 진단 명령](../README.md)
+- 공식 파이프라인의 최종 증분 개발 빌드 **48.5 s, 55,554,618바이트**, v0.3 APK 55,552,794바이트 대비 **+1,824바이트**다. 최종 BuildReport 경고·오류 각 0건. 첫 빌드는 94.8 s, 같은 크기, 오류 0건, 기존 `DEVELOPMENT_BUILD` 조건에 대한 UAC0009 경고 2건이었다. 조건부 컴파일 코드는 유지되므로 경고 원인은 남아 있다. 패키지 전체 파일 크기의 순증가량이며 텍스처 메모리 증가량과 단위가 다르다.
+- 설치 전 개발 앱을 복사해 기존 APK 해시와 대조하고 양쪽 개발 서명 인증서가 일치하는지 확인했다. `adb install -r`로 `com.golfstrategylab.dev`를 업데이트했다. 빌드 APK와 기기에서 다시 가져온 base.apk의 SHA-256은 모두 `23b47784ba8050a0300d7bd37e2a1b5d40747c8dec314b9cc79acb5993dd6c84`다.
+- .NET SDK 10.0.404, .NET Standard 2.1 코어와 독립 Release NUnit **275/275**, Unity **322/322**(코어 어셈블리 274개, Presentation 48개). 두 실행기 모두 실패·건너뜀·미판정 0건이다. 두 코어 DLL의 직접 참조는 netstandard뿐이다.
+
+### 수치 회귀
+
+`ShotVerification`의 25개 시나리오를 Summary·Trajectory 각각 2회씩 기록했다. 세 플랫폼 × 시나리오별로 충돌 전후와 각 지면 조각 양 끝, 표면·물성·순서·결과 상태, 최종 정지와 변위를 대조했다. [비교 도구](../tools/Compare-ShotVerification.ps1)
+
+| 환경 쌍 | 최대 위치·변위 차이(m) | 최대 선속도 차이(m/s) | 최대 각속도 차이(rad/s) | 최대 시간 차이(s) |
+| --- | ---: | ---: | ---: | ---: |
+| .NET / Editor | 0 | 0 | 0 | 0 |
+| .NET / Android 및 Editor / Android | 5.33×10⁻¹⁵ | 1.84×10⁻¹⁵ | 1.14×10⁻¹³ | 8.89×10⁻¹⁶ |
+| 허용 한도 | 10⁻⁴ | 10⁻⁴ | 10⁻³ | 10⁻⁴ |
+
+0 이외 수치는 측정 최대값을 위로 반올림했다. 300개 입력의 예상 상태와 모드 간 결과를 Android에서 각각 검사해 내부 정지 297개, 이탈 3개를 확인했다. **25개 시나리오의 측정 행 2,248개와 그리드 집계 1행**을 담은 파일 전체가 이전 Android 원본과 바이트 단위로 일치했다. SHA-256은 `913704f3a6a8564599754415a2650624233c44c46182ecff82db8a26c30bc7e7`이다. 그리드의 개별 궤적은 별도 저장 대상에서 제외된다. L0 합성 계산의 구현 일치 범위다.
+
+### v0.3과 같은 세로 Side 측정
+
+강도 75%·정면 0°, 같은 개발 기기·동일 프리셋·화면 방향·카메라·상태별로 300프레임씩 수집했다. 정적 상태는 3초, Playing은 0.4초 안정화 후 해당 상태의 LateUpdate 간격만 합산했다. CPU와 GPU는 유효 FrameTiming의 중앙값이고, PSS는 해당 구간의 별도 ADB 스냅샷이다. 화면 녹화는 아래 고정 구간의 측정 종료 후 실시했다. 추가 재현 화면 촬영이 측정 전 있었으므로 PSS는 같은 상태에서 얻은 관측값으로 해석한다. 화살표는 v0.3에서 이번 APK로의 변화를 나타낸다.
+
+| 샷 | 상태 | FPS | 중앙(ms) | P95(ms) | CPU(ms) | GPU(ms) | PSS(MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fairway.Lob | Ready | 30.000 | 33.322 | 33.913 | 33.320 | 1.507 → 4.193 | 343.87 → 343.35 |
+| Fairway.Lob | Playing | 30.009 | 33.318 | 33.832 | 33.321 | 1.526 → 3.596 | 344.19 → 344.29 |
+| Fairway.Lob | Finished | 30.009 | 33.324 | 33.790 | 33.318 | 1.525 → 3.600 | 344.36 → 344.53 |
+| BareGround.BumpAndRun | Ready | 30.010 | 33.313 | 33.800 | 33.318 | 1.491 → 4.130 | 344.43 → 344.69 |
+| BareGround.BumpAndRun | Playing | 30.015 | 33.324 | 33.871 | 33.329 | 1.504 → 3.331 | 344.50 → 344.77 |
+| BareGround.BumpAndRun | Finished | 30.010 | 33.318 | 33.886 | 33.324 | 1.505 → 3.328 | 344.69 → 315.95 |
+| Rough.Pitch | Ready | 30.010 | 33.311 | 33.853 | 33.316 | 1.478 → 4.145 | 344.75 → 344.47 |
+| Rough.Pitch | Playing | 30.011 | 33.313 | 33.909 | 33.319 | 1.490 → 3.713 | 344.83 → 344.54 |
+| Rough.Pitch | Finished | 30.009 | 33.328 | 33.848 | 33.320 | 1.491 → 3.712 | 344.96 → 344.69 |
+| Fairway.Putting | Ready | 30.006 | 33.325 | 33.853 | 33.323 | 1.508 → 4.195 | 345.06 → 344.79 |
+| Fairway.Putting | Playing | 30.011 | 33.322 | 33.845 | 33.325 | 1.519 → 3.826 | 345.13 → 344.87 |
+| Fairway.Putting | Finished | 30.009 | 33.322 | 33.807 | 33.322 | 1.519 → 3.825 | 345.32 → 345.06 |
+
+네 샷의 Playing은 v0.3의 30.001–30.014 FPS에서 30.009–30.015 FPS로 관측됐다. 프레임 P95는 33.799–33.909 ms에서 33.832–33.909 ms, GPU 중앙값은 1.490–1.526 ms에서 3.331–3.826 ms로 바뀌었다. 샷별 GPU 증가는 1.827–2.307 ms, PSS 차이는 −0.29~+0.27 MiB였다. 추가로 Player 세로 로브의 GPU는 2.483 → 4.208 ms, Overview 가로 러닝 어프로치는 1.602 → 3.779 ms였다. GPU 비용은 커졌고 같은 30 FPS 설정에서 지속적인 프레임 저하는 관측되지 않았다. 60 FPS 및 DEC-06의 성능 예산은 미확정이다.
+
+**포커스 중단과 재측정.** BareGround.BumpAndRun의 Finished 행은 별도 콜드 진단 실행에서 얻었다. 주 실행은 이 상태에서 약 2.23초간 포커스를 잃어 300표본을 채우지 못했다. 첫 재측정은 시스템 NotificationShade 활성과 일치하는 약 1.79초의 포커스 손실을 포함해 25.539 FPS(중앙 33.323, P95 33.852 ms)였다. 두 기록을 보관하고 같은 APK·프리셋·방향·시점의 중단 없는 새 창에서 30.010 FPS를 확인했다. 해당 행의 315.95 MiB는 별도 프로세스의 스냅샷으로 메모리 절감량을 추론하기 어렵다. 주 실행의 첫 포커스 손실 원인은 미확정이다.
+
+### 렌더링 결함 및 수정
+
+세로 Side에서 Rough / Lob / 0% / 0°를 실행했을 때 지면 띠가 Carry·Run·Total·Time 텍스트 위를 덮었다. 같은 결과의 가로 Side·세로 Player와 비교해 재현 범위를 좁혔다. 일부 이탈 화면에서는 외곽 지면 아래에 빈 띠도 보였다. 카메라 공간 Canvas보다 가까운 곳에서 직교 시점의 외곽 통로가 잘리던 문제다. 장식용 통로 정점에만 구분값과 기준 고도를 전달해 직교 배경 깊이를 보정했고, 렌즈 가까이 잘린 장식 조각이 카드 위에 그려지지 않게 했다. [수정 전후 카드 비교](evidence/practice-range-android/card-comparison.png) · [표시 계약](ARCHITECTURE.md#practice-presentation)
+
+1080×2340에서 장식 Mesh 표시 여부만 바꿔 카드 안쪽 900×420 px를 비교했다. RGB 차이 합이 20을 넘은 픽셀은 수정 전 **29,247개**, 수정 후 **0개**였다. 기존 321개를 포함한 회귀와 같은 기기의 0%·이탈 화면을 다시 확인했다. 계산 지형, 코어, 장비 규격, L0 계수, 카메라 프리셋과 UI 디자인은 기준 소스와 같다. [회귀 검사](../Assets/GolfStrategyLab/Tests/PresentationEditMode/PracticeViewTests.cs)
+
+| Galaxy 화면 | 확인한 내용 |
+| --- | --- |
+| [세로 Player 준비](evidence/practice-range-android/portrait-player-ready.png) · [비행](evidence/practice-range-android/portrait-player-flight.png) · [홀 근처](evidence/practice-range-android/portrait-near-pin.png) | 잔디 결, 하늘·수목·그림자, 구형 공과 깃대·홀, 실선 탄도와 정지 마커 |
+| [세로 Overview](evidence/practice-range-android/portrait-overview-ready.png) · [맨땅→러프](evidence/practice-range-android/portrait-overview-crossing.png) · [세로 Side](evidence/practice-range-android/portrait-side-bounce.png) | 네 표면, 그린 타원과 맨땅 경계, 착지 원·바운스 파선·구름·최종 마름모 |
+| [가로 Player](evidence/practice-range-android/landscape-player-flight.png) · [Overview](evidence/practice-range-android/landscape-overview.png) · [Side](evidence/practice-range-android/landscape-side.png) | 카메라 전환, 궤적과 우측 결과 카드, 좌측 Safe Area |
+| [가로 설정](evidence/practice-range-android/landscape-setup.png) · [이탈](evidence/practice-range-android/portrait-outside.png) | 직접 선택 도해, 다섯 단계, L0 상태와 이탈 시 이전 수치 제거 |
+
+### 실제 입력·추적과 안정성
+
+- **진단과 입력 PASS.** 세 라이·네 샷의 대표 조건, 강도·방향 변경, Apply setup·Close, Play·Pause·Resume·Replay·Reset, 세 Reference shots를 ADB로 실제 앱에 입력했다. 설정창 취소는 선택을 보존했고, 재생 중 자동 정지한 경우에만 같은 세대에서 재개했다. 수동 일시정지한 로브는 Home 전후 같은 세대 27·시각 1.199454 s였다. 러프 피치의 세대 28은 정지 중 회전과 재생 중 회전 모두 유지됐다. 0%는 즉시 Rest, 맨땅 Pitch 100% +30°는 OutsideTerrain으로 이전 결과가 비워졌다.
+- **Player 영상.** 실제 로브 7.00초, 그린 퍼트 6.99초, 페어웨이 Pitch 100% 12.00초 원본을 보관했다. 12 Hz로 추출한 세로 영상 84·83·144개 시점에서 공의 흰색 중심 후보와 주변 대비를 확인하고 연속 표본을 육안 검토했다. 축소 영상 기준 높이 1,040 px에서 공 중심 후보는 위에서 515–714 px 사이에 있었다. 표본에서 화면 이탈·버튼 가림·비정상적인 급회전이나 지속적인 떨림을 관측하지 않았다. 마지막 피치는 홀에서 약 0.622 m 앞에 멈췄다. 근접 구도에서 깃발 상단 일부가 화면 밖으로 나가지만 공과 컵은 보였다. 전 프레임의 기하학적 가림과 사람의 시각적 편안함은 이 표본으로 판정하지 않았다.
+- **반복 PASS.** 최종 APK에서 629.94초 동안 같은 프로세스로 샷별 9회씩 완료 Replay 36회, 설정창 취소 후 재개 20회, 화면 회전 20회를 확인했다. 준비 후 62회 관측 모두 LineRenderer 7, Material 76, Camera 1, Mesh 11개였고 지형 Mesh 참조를 유지했다. v0.3의 같은 관측에서는 각각 7·72·1·8개였다. 최종 주 진단 실행에서 누적 25,448프레임의 공 Transform 검사 오류는 0건, 같은 시각의 float 변환 코어 중심과 최대 차이는 0 m였다. 앱별 종료 이력·이벤트·로그에서 신규 Crash/ANR 및 셰이더 컴파일·지원 오류 0건이었다.
+- **메모리·발열.** 안정성 구간의 관리 메모리는 3.79–5.84 MiB, Unity 총 할당 현재량은 66.61–67.10 MiB였다. v0.3 당시 Unity 총 할당 64.31–64.39 MiB보다 약 2–3 MiB 높았다. 같은 Fairway/Lob·Side·Ready의 PSS는 시작 339.81 → 36회 후 345.09 → 회전 반복 종료 354.89 MiB였다. 영상 검사 후 같은 Ready에서 353.63 → 15초 후 342.31 → 35초 후 342.38 MiB였다. 배터리 센서 24.3 → 24.8°C, Thermal Status 0 → 0. 더 긴 실행의 누수 여부는 미검증이다.
+- **남은 한계.** 기존 AssetPackManager ClassNotFoundException은 일반·진단·복원 콜드 실행에서 각각 한 번 관측됐다. 이번 기능 검사에는 영향이 없었다. 최초 물리 패널 프레임, 실제 손가락 조작, 고령 사용자 접근성, 다른 Android 기기·iOS·Web은 NOT TESTED다. 공과 겹치지 않는 시야 가장자리에서 교차 평면 수목의 단면이 보일 수 있다. 실측 타구 정확도와 확률·스코어 모델은 이번 검증 범위 밖이다.
+
+### 보관과 판정
+
+기존 v0.3 보관 자료 81개를 읽기 전용으로 해시 대조했다. 새 자료는 `%USERPROFILE%/Documents/GolfStrategyLab-Baselines/practice-range/android/gsl-practice-android-1797294217757-fixed/`에 별도 보관했다. `initial/`은 수정 전, `repeat-window/`는 중단된 재측정, `clean-window/`는 포커스가 유지된 추가 측정이다. 루트의 `GolfStrategyLab-dev.apk`, `installed-after.apk`, `build-inputs.zip`과 296개 입력의 해시, `build-worktree.patch`, 원본 테스트·로그·영상 3종, `performance-delta.csv` 및 `session-verdict.txt`로 검증 과정을 추적한다. Unity가 자동 직렬화한 세 설정 파일은 별도 보관하고 빌드 전 바이트로 복원했다. 원본 186개의 PAYLOAD-SHA256SUMS.txt 해시는 `ab135998193bd9f4f64a91d05a42f3dc44f3e2317b969116f320f76c5e7fe496`이다. 최종 기록 커밋은 RECEIPT.txt에 연결한다. 동일 바이너리 재빌드는 미검증이다.
+
+**최종 판정.** SM-S931N 개발 APK에서 3D 연습장·카메라·UI 검증을 완료했다. 일반 실행의 초기 화면과 최종 복원 화면이 바이트 단위로 일치했고, 진단 출력은 없었다. 기존 세로 방향 잠금도 복원했다. v0.4는 미착수다.

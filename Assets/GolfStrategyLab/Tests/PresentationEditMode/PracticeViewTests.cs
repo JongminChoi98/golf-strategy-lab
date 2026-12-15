@@ -227,6 +227,59 @@ namespace GolfStrategyLab.Presentation.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator SideViewKeepsSceneryBehindTheResultCard()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/GolfStrategyLab/Scenes/ShortGameTest.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var camera = Camera.main;
+            var original = camera.targetTexture;
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(1080, 2340, 24, RenderTextureFormat.ARGB32);
+            var scenery = Object.FindAnyObjectByType<PracticeLandscape>().GetComponent<MeshRenderer>();
+            var board = Object.FindAnyObjectByType<ShotPlaybackControls>();
+            var player = Object.FindAnyObjectByType<ShotPlaybackController>();
+            var patch = new Texture2D(900, 420, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.GetComponent<ShortGameCamera>().Select(CameraPreset.Side);
+                player.Select(LieType.Rough, ShotType.Lob, 0, 0);
+                player.Toggle();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.That(player.State, Is.EqualTo(PlaybackState.Finished));
+                var labels = board.transform.Find("Carry label");
+                var centre = camera.WorldToScreenPoint(labels.position);
+                Assert.That(centre.y, Is.InRange(55, 475));
+                var shown = ReadCard();
+                scenery.enabled = false;
+                var hidden = ReadCard();
+                int changed = shown.Zip(hidden, (a, b) => Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b))
+                    .Count(delta => delta > 20);
+                Assert.That(changed, Is.Zero, "Scenery must not obscure any pixels inside the opaque result panel.");
+
+                Color32[] ReadCard()
+                {
+                    RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = target });
+                    RenderTexture.active = target;
+                    patch.ReadPixels(new Rect(90, 55, patch.width, patch.height), 0, 0);
+                    patch.Apply();
+                    return patch.GetPixels32();
+                }
+            }
+            finally
+            {
+                scenery.enabled = true;
+                camera.targetTexture = original;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(patch);
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator ExitScene()
         {

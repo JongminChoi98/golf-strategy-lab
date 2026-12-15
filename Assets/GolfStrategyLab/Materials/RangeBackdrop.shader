@@ -18,8 +18,31 @@ Shader "GolfStrategyLab/Range Backdrop"
    CBUFFER_END
    struct A{float3 pos:POSITION;half4 col:COLOR;float2 uv:TEXCOORD0;};
    struct V{float4 pos:SV_POSITION;half4 col:COLOR;float2 uv:TEXCOORD0;float dist:TEXCOORD1;float3 world:TEXCOORD2;};
-   V Vert(A v){V o;float3 w=TransformObjectToWorld(v.pos);o.pos=TransformWorldToHClip(w);o.world=w;o.uv=v.uv;o.col=v.col;o.dist=distance(w,_WorldSpaceCameraPos);return o;}
+   V Vert(A v)
+   {
+    V o;
+    float3 w=TransformObjectToWorld(v.pos);
+    float3 view=TransformWorldToView(w);
+    // In a shallow orthographic view the outer apron crosses the lens.
+    // Continue only that untextured ground behind the 0.35 m screen-space canvas.
+    // Changing view depth in orthographic projection preserves the projected XY.
+    if (unity_OrthoParams.w > .5 && v.uv.x < 0 && view.z > -1)
+    {
+     w.y=v.uv.y;
+     view=TransformWorldToView(w);
+     view.z=min(view.z,-1.0);
+    }
+    o.pos=TransformWViewToHClip(view);
+    o.world=w;
+    o.uv=v.uv;
+    o.col=v.col;
+    o.dist=distance(w,_WorldSpaceCameraPos);
+    return o;
+   }
    half4 Frag(V i):SV_Target{
+    // A cut-off stake or foliage card must never paint over the HUD either.
+    if (unity_OrthoParams.w > .5 && i.uv.x >= 0)
+        clip(-TransformWorldToView(i.world).z - .5);
     half4 tex=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv);clip(tex.a-_Cutoff);
     // Only the foliage submesh has atlas UVs. Keep the stakes, grass and flag on their
     // authored colours while lighting the tips of each tree above its shaded lower boughs.

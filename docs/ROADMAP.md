@@ -21,7 +21,7 @@ v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 
 
 ## v0.3 라이·샷 모델 단계 계획
 
-3.1–3.10을 완료하고 별도 작업으로 3D 연습장과 직접 선택형 uGUI를 구현했다. 추적 구도·타점 표식·가로 설정 패널을 보완하고 [Editor 회귀와 렌더링](DEVELOPMENT_LOG.md#range-review)을 확인했다. 다음 검증 대상은 이 화면의 Android 렌더링·성능·실제 조작성이다. v0.4 플레이어 편차·확률 모델은 미착수다. [물리 계약](ARCHITECTURE.md#v03-implementation) · [v0.3 실기기 기준선](DEVELOPMENT_LOG.md#v03-baseline)
+3.1–3.10을 마친 뒤 3D 연습장과 직접 선택형 uGUI를 별도로 개선했다. [Editor 회귀](DEVELOPMENT_LOG.md#range-review)와 [SM-S931N 실기기 검증](DEVELOPMENT_LOG.md#practice-android)을 완료했다. 사람의 직접 터치·장시간 추적 시점의 편안함·다른 기기별 성능은 후속 사용성 및 호환성 검증 항목이다. v0.4 플레이어 편차·확률 모델은 미착수다. [물리 계약](ARCHITECTURE.md#v03-implementation) · [기존 v0.3 기기 기준선](DEVELOPMENT_LOG.md#v03-baseline)
 
 | 단계 | 선행 조건·입력 | 산출물 | 완료 기준 |
 | --- | --- | --- | --- |

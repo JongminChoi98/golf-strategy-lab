@@ -393,6 +393,12 @@ DEC-02의 v0.3 개발 기준선은 위 계산 계약과 개발 비교용 L0 값�
 
 Android 개발 빌드에서 명시적 `gslVerify` 인텐트로 실행하면 앱 전용 캐시에 수치 원본을 쓰고, 프레임마다 실제 공 Transform을 같은 재생 시각의 코어 좌표와 대조한다. `surface`는 공 중심의 XZ 아래에 있는 표면이다. 공중에서 충돌이 일어났다는 의미는 `FirstContact`와 충돌 이력에 기록한다. 성능 창은 라이·샷·강도·방향 또는 기존 프리셋과 재생 상태·카메라·화면 방향별로 분리한다. 버튼 중심 좌표는 같은 Canvas의 로컬 좌표를 루트의 픽셀 영역에 대응시켜 구한다. [기기 관측기](../Assets/GolfStrategyLab/Tests/Android/AndroidDeviceCheck.cs) · [수집 명령](../README.md)
 
+**Side 시점과 결과 카드.** `ShortGameTest`의 카메라 공간 Canvas는 렌즈 앞 0.35 m에 있다. 직교 Side 시점의 하단에서 렌즈 근처로 이어지는 외곽 관리 통로가 UI보다 먼저 깊이 버퍼에 기록돼 결과 이름을 가리는 경우가 있었다. `PracticeLandscape`는 텍스처를 쓰지 않는 통로 정점에만 UV.x = −1과 기준 고도를 기록한다. 직교 투영의 `RangeBackdrop` 표시 패스에서 렌즈 1 m 안쪽의 해당 정점은 기준 높이에서 배경으로 이어지고 표시 깊이는 최소 1 m를 확보한다. 다른 장식이 0.5 m 안으로 잘려 들어오는 조각은 표시에서 제외한다. 이 두 값은 현재 Canvas 거리에 맞춘 표시 전용 여유다. 카메라·Canvas 깊이 규약을 바꾸면 세로 Side 회귀를 다시 확인한다. [장식 Mesh](../Assets/GolfStrategyLab/Presentation/PracticeLandscape.cs) · [배경 셰이더](../Assets/GolfStrategyLab/Materials/RangeBackdrop.shader) · [화면 회귀](../Assets/GolfStrategyLab/Tests/PresentationEditMode/PracticeViewTests.cs)
+
+**개선된 연습장의 기기 확인.** `8610549`의 Android 개발 플레이어에서 SM-S931N의 같은 재생 시각과 코어 좌표를 대조했다. Transform 오차는 float 변환된 중심까지의 거리다. UI 가림과 카메라 움직임은 화면·영상 표본으로 따로 확인한다. 결과 세대가 같고 재생 시각이 전진하거나 일시정지 상태에서 보존되는지 함께 대조한다. [기기 결과와 한계](DEVELOPMENT_LOG.md#practice-android)
+
+설정창·참조 프리셋·회전·카메라 전환 후에는 최신 `GSL_LAYOUT`을 기다린다. 설정창 뒤에 활성 상태로 남은 버튼도 좌표 로그에 나타날 수 있어 최상위 패널의 버튼을 선택한다. 재생 중 별도 Replay와 완료 후 주 버튼의 Replay는 같은 계산 결과를 재사용한다. 300프레임 성능 창은 설정창 개폐를 별도 조건으로 나누지 않으므로 일반 화면과 비교할 때는 창을 닫은 상태에서 측정한다.
+
 <a id="practice-presentation"></a>
 
 ## ShortGameTest 연습장 표현
