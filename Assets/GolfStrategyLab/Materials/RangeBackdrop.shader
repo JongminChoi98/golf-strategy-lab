@@ -21,12 +21,20 @@ Shader "GolfStrategyLab/Range Backdrop"
    V Vert(A v){V o;float3 w=TransformObjectToWorld(v.pos);o.pos=TransformWorldToHClip(w);o.world=w;o.uv=v.uv;o.col=v.col;o.dist=distance(w,_WorldSpaceCameraPos);return o;}
    half4 Frag(V i):SV_Target{
     half4 tex=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv);clip(tex.a-_Cutoff);
-    half3 tint=i.col.rgb;half3 haze=half3(.72,.79,.72);
+    // Only the foliage submesh has atlas UVs. Keep the stakes, grass and flag on their
+    // authored colours while lighting the tips of each tree above its shaded lower boughs.
+    half crown=smoothstep(.24h,.84h,i.uv.y);
+    half3 tint=i.col.rgb;
+    half3 haze=half3(.69,.79,.83);
     #ifndef UNITY_COLORSPACE_GAMMA
      tint=SRGBToLinear(tint);haze=SRGBToLinear(haze);
     #endif
     half shadow=GetMainLight(TransformWorldToShadowCoord(i.world)).shadowAttenuation;
-    return half4(lerp(tex.rgb*tint*lerp(.71h,1.h,shadow),haze,min(.63,saturate((i.dist-40)/240))),1);
+    half3 shade=lerp(half3(.59,.71,.79),half3(1,1,1),shadow);
+    half3 pigment=tex.rgb*tint*shade*(1.h+crown*half3(.28,.19,.04));
+    // Separate near woodland from the distant ridge without flattening the foreground.
+    half air=saturate((i.dist-30.)/175.);
+    return half4(lerp(pigment,haze,air*(.39h+.17h*air)),1);
    }
    ENDHLSL
   }

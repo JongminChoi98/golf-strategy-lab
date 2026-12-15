@@ -138,7 +138,7 @@ namespace GolfStrategyLab.Presentation
                 {
                     if (shot.Status != ShotStatus.RestWithinTestTerrain || shot.Recording != ShotRecording.Trajectory)
                         throw new InvalidOperationException("Playback requires an in-terrain trajectory.");
-                    if (trajectory == null) trajectory = new ShotTrajectoryView(transform, pathMaterial);
+                    if (trajectory == null) trajectory = new ShotTrajectoryView(transform, pathMaterial, rig);
                     trajectory.Show(shot);
                     landmarks.HideAim();
                     Result = shot;

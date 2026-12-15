@@ -42,11 +42,19 @@ namespace GolfStrategyLab.Presentation.Tests
                 camera.targetTexture = portrait;
                 rig.Fit();
                 yield return null;
+                yield return new WaitForSecondsRealtime(.2f);
                 Capture("01-player-ready");
                 board.transform.Find("Shot setup").GetComponent<Button>().onClick.Invoke();
                 Assert.That(board.SetupOpen, Is.True);
                 yield return null;
                 Capture("02-shot-setup");
+                camera.targetTexture = wide;
+                rig.Fit();
+                yield return null;
+                Capture("09-landscape-setup");
+                camera.targetTexture = portrait;
+                rig.Fit();
+                yield return null;
                 Object.FindObjectsByType<Button>().Single(b => b.name == "Shot type 3").onClick.Invoke();
                 Object.FindObjectsByType<Button>().Single(b => b.name == "Apply setup").onClick.Invoke();
                 Assert.That(player.Selection.Shot, Is.EqualTo(ShotType.Lob));
@@ -81,6 +89,8 @@ namespace GolfStrategyLab.Presentation.Tests
                 rig.Select(CameraPreset.Side);
                 yield return null;
                 Capture("07-side-landscape");
+                CheckEvent("First landing", result.FirstContact.Value);
+                CheckEvent("Final stop", result.FinalStop);
                 Assert.That(player.Elapsed, Is.EqualTo(t));
                 Assert.That(player.Result, Is.SameAs(result));
                 camera.targetTexture = portrait;
@@ -89,6 +99,12 @@ namespace GolfStrategyLab.Presentation.Tests
                 yield return null;
                 Capture("08-final-result");
                 Assert.That(player.State, Is.EqualTo(PlaybackState.Finished));
+                Assert.That(board.transform.Find("Replay").gameObject.activeSelf, Is.False);
+                Assert.That(board.transform.Find("Play Pause/Label").GetComponent<Text>().text, Is.EqualTo("Replay"));
+                Click("Play Pause");
+                Assert.That(player.Result, Is.SameAs(result));
+                Assert.That(player.Elapsed, Is.Zero);
+                Assert.That(player.State, Is.EqualTo(PlaybackState.Playing));
                 Assert.That(ball.GetComponent<Renderer>().bounds.size.x, Is.EqualTo(GolfEquipmentSpecs.BallDiameter).Within(1e-5));
                 // Apply the actual setup controls at both ends of the input contract.
                 Click("Shot setup");Click("Starting lie 2");Click("Shot type 2");Click("Power 4");Click("Aim direction 4");Click("Apply setup");
@@ -96,9 +112,55 @@ namespace GolfStrategyLab.Presentation.Tests
                 Assert.That(player.State, Is.EqualTo(PlaybackState.OutsideTerrain));
                 Assert.That(player.Result, Is.Null);
                 Assert.That(board.transform.Find("Shot Status").GetComponent<Text>().text, Does.Contain("Outside"));
+                camera.targetTexture = wide;
+                rig.Fit();
+                yield return null;
+                Capture("10-landscape-outside");
+                var status = board.transform.Find("Shot Status").GetComponent<Text>();
+                Assert.That(status.cachedTextGenerator.characterCountVisible, Is.GreaterThanOrEqualTo(status.text.Length));
+                var bounds = (RectTransform)board.transform.Find("Shot setup");
+                var visual = status.rectTransform;
+                Assert.That(visual.localPosition.x + visual.rect.xMax, Is.LessThan(bounds.localPosition.x + bounds.rect.xMin));
                 Click("Shot setup");Click("Power 0");Click("Apply setup");player.Toggle();
                 Assert.That(player.State, Is.EqualTo(PlaybackState.Finished));
                 Assert.That(player.Elapsed, Is.Zero);
+
+                void CheckEvent(string markerName, BallState expected)
+                {
+                    var marker = player.GetComponentsInChildren<LineRenderer>().Single(line => line.name == markerName && line.enabled);
+                    var p = expected.Position;
+                    var screen = camera.WorldToScreenPoint(new Vector3((float)p.X, (float)p.Y, (float)p.Z));
+                    var projected = camera.WorldToScreenPoint(marker.transform.position);
+                    Assert.That(Vector2.Distance(screen, projected), Is.LessThan(.1f), markerName);
+                    // Count changed pixels with this marker alone disabled, retaining the trajectory.
+                    int x = Mathf.RoundToInt(screen.x) - 18, y = Mathf.RoundToInt(screen.y) - 18;
+                    var patch = new Texture2D(36, 36, TextureFormat.RGB24, false);
+                    var previous = RenderTexture.active;
+                    try
+                    {
+                        Color32[] ReadPixels()
+                        {
+                            RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = wide });
+                            RenderTexture.active = wide;
+                            patch.ReadPixels(new Rect(x, y, 36, 36), 0, 0);
+                            patch.Apply();
+                            return patch.GetPixels32();
+                        }
+                        var visible = ReadPixels();
+                        marker.enabled = false;
+                        var hidden = ReadPixels();
+                        int changed = visible.Zip(hidden, (a, b) => Math.Abs(a.r - b.r) + Math.Abs(a.b - b.b))
+                            .Count(difference => difference > 32);
+                        Assert.That(changed, Is.GreaterThan(30), markerName);
+                        Debug.Log($"GSL_EVENT_PIXELS {markerName} changed={changed}");
+                    }
+                    finally
+                    {
+                        marker.enabled = true;
+                        RenderTexture.active = previous;
+                        Object.Destroy(patch);
+                    }
+                }
 
                 void Click(string name) => Object.FindObjectsByType<Button>().Single(b=>b.name==name).onClick.Invoke();
                 void CheckAt(double time)
@@ -109,11 +171,33 @@ namespace GolfStrategyLab.Presentation.Tests
                         player.Toggle();
                     var p = result.EvaluateForPlayback(time).Position;
                     Assert.That(Vector3.Distance(ball.position, new Vector3((float)p.X, (float)p.Y, (float)p.Z)), Is.LessThan(1e-5));
+                    var pin = ball.parent.Find("Flag");
+                    var content = Object.FindAnyObjectByType<CameraPresetControls>().Layout(rig.Selected,
+                        new Rect(0, 0, 1, 1), new Vector2Int(camera.pixelWidth, camera.pixelHeight));
+                    Assert.That(content.Contains(camera.WorldToViewportPoint(pin.position)), Is.True, $"Pin hidden at {time}");
                 }
 
                 void Capture(string name)
                 {
                     Canvas.ForceUpdateCanvases();
+                    if (board.SetupOpen)
+                    {
+                        var choices = board.GetComponentInParent<Canvas>().transform.Find("Safe Area/Setup overlay/Settings card/Shot options");
+                        var visible = choices.GetComponentsInChildren<Button>();
+                        Assert.That(visible.Length, Is.EqualTo(19));
+                        var rects = new System.Collections.Generic.List<Rect>();
+                        foreach (var button in visible)
+                        {
+                            var corners = new Vector3[4];
+                            ((RectTransform)button.transform).GetWorldCorners(corners);
+                            var a = camera.WorldToViewportPoint(corners[0]);
+                            var b = camera.WorldToViewportPoint(corners[2]);
+                            var hit = Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+                            Assert.That(a.x >= 0 && a.y >= 0 && b.x <= 1 && b.y <= 1, Is.True, button.name);
+                            Assert.That(rects.Any(other => other.Overlaps(hit)), Is.False, button.name);
+                            rects.Add(hit);
+                        }
+                    }
                     var image = new Texture2D(camera.pixelWidth, camera.pixelHeight, TextureFormat.RGB24, false);
                     var previous = RenderTexture.active;
                     try

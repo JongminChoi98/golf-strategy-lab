@@ -30,11 +30,13 @@ Shader "GolfStrategyLab/Shot Trail"
             }
             half4 Frag(Output i) : SV_Target
             {
-                // Limit near-camera ribbon width to three pixels at a 720px short edge.
-                clip(1.5 * min(_ScreenParams.x, _ScreenParams.y) / 720.0 * fwidth(i.uv.y) - abs(i.uv.y - 0.5));
+                // A contrasting edge keeps the flight visible against both sky and turf.
+                float width = min(0.5, 2.2 * min(_ScreenParams.x, _ScreenParams.y) / 720.0 * fwidth(i.uv.y));
+                float edge = abs(i.uv.y - .5);
+                clip(width - edge);
                 if (_Repeats > 0)
                     clip((_Repeats == 2 ? 0.40 : 0.68) - frac(i.uv.x * _Repeats));
-                return _Tint;
+                return half4(lerp(_Tint.rgb, half3(.035,.11,.09), smoothstep(width*.60, width, edge)*.78), 1);
             }
             ENDHLSL
         }

@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using GolfStrategyLab.Simulation.Core;
+using GolfStrategyLab.Simulation.Core.Terrain;
 using UnityEngine;
 
 namespace GolfStrategyLab.Presentation
 {
-    /// <summary>Scenery outside the practice rectangle. One mesh, two materials, no colliders.</summary>
+    /// <summary>Practice perimeter and grass details. One mesh, two materials, no colliders.</summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class PracticeLandscape : MonoBehaviour
     {
@@ -30,15 +32,7 @@ namespace GolfStrategyLab.Presentation
             for (int i = 0; i <= slices; i++)
                 angles[i] = i * step;
             float cornerAngle = Mathf.Atan2(halfX, halfZ);
-            foreach (float corner in new[]
-            {
-                cornerAngle,
-                Mathf.PI - cornerAngle,
-                Mathf.PI + cornerAngle,
-                2 * Mathf.PI - cornerAngle
-            }
-
-            )
+            foreach (float corner in new[] { cornerAngle, Mathf.PI - cornerAngle, Mathf.PI + cornerAngle, 2 * Mathf.PI - cornerAngle })
                 angles[Mathf.RoundToInt(corner / step)] = corner;
             // Concentric rectangular apron and increasingly distant foothills. Inner edge is exactly the field edge.
             float[] distance =
@@ -114,11 +108,16 @@ namespace GolfStrategyLab.Presentation
                         sector--;
                     else if (azimuth >= angles[sector + 1])
                         sector++;
-                    p.y = MeadowHeight(p, (sector + slices) % slices) - .08f;
                     float height = Range(4.5f, 9.5f) * (1 + layer * .09f);
+                    // The texture has a transparent gutter at the foot of its trunk.
+                    p.y = MeadowHeight(p, (sector + slices) % slices) - height * .026f;
                     bool pine = random.NextDouble() < .46;
                     float yaw = Range(0, 180);
-                    Color tint = Color.Lerp(new Color(.76f, .79f, .73f), Color.white, Range(.15f, 1));
+                    float warmth = Mathf.PerlinNoise(p.x * .08f + 9, p.z * .08f + 8);
+                    var cool = new Color(.65f, .84f, .97f);
+                    var warm = new Color(1, .986f, .66f);
+                    var tint = Color.Lerp(cool, warm, Mathf.Clamp01(warmth + (pine ? -.25f : .20f)));
+                    tint *= Range(.90f, 1.08f);
                     if (layer < 2 && i % 3 != 0)
                     {
                         float radius = Range(1.0f, 2.8f);
@@ -138,16 +137,23 @@ namespace GolfStrategyLab.Presentation
                         }
                     }
 
-                    for (int k = 0; k < 3; k++)
+                    // Reduce distant overdraw. Variation in crown width and orientation is stable
+                    // per tree, so no billboard, camera-dependent randomisation or frame allocations.
+                    int planes = layer == 2 ? 2 : 3;
+                    float width = height * ((pine ? .48f : .56f) + .14f * Mathf.Sin(yaw));
+                    bool mirror = i % 2 == 0;
+                    float u = pine ? .5f : 0;
+                    float left = u + (mirror ? .499f : .001f);
+                    float rightEdge = u + (mirror ? .001f : .499f);
+                    for (int k = 0; k < planes; k++)
                     {
-                        var right = Quaternion.Euler(0, yaw + 60 * k, 0) * Vector3.right * (height * Range(.49f, .58f));
+                        var right = Quaternion.Euler(0, yaw + 180f / planes * k, 0) * Vector3.right * width;
                         var top = Vector3.up * height;
                         int v = vertices.Count;
-                        float u = pine ? .5f : 0;
-                        Add(p - right, tint, new Vector2(u + .001f, 0));
-                        Add(p + right, tint, new Vector2(u + .499f, 0));
-                        Add(p + right + top, tint, new Vector2(u + .499f, 1));
-                        Add(p - right + top, tint, new Vector2(u + .001f, 1));
+                        Add(p - right, tint * .78f, new Vector2(left, 0));
+                        Add(p + right, tint * .78f, new Vector2(rightEdge, 0));
+                        Add(p + right + top, tint, new Vector2(rightEdge, 1));
+                        Add(p - right + top, tint, new Vector2(left, 1));
                         Quad(leaves, v, v + 1, v + 2, v + 3);
                     }
                 }
@@ -200,25 +206,33 @@ namespace GolfStrategyLab.Presentation
 
             // Sparse individual blades break up the silhouette close to the camera. The analytic
             // shader carries distant turf detail. Bare ground and putting turf get no geometry.
+            // Concentrate some tufts near the two grassy addresses. Keep the same total
+            // tuft budget and an open patch immediately under the ball.
+            var fairwayStart = SceneCoordinates.ToVector3(terrain.RepresentativeStart(LieType.Fairway));
+            var roughStart = SceneCoordinates.ToVector3(terrain.RepresentativeStart(LieType.Rough));
             for (int i = 0; i < 3400; i++)
             {
-                var p = centre + new Vector3(Range(-halfX, halfX), 0, Range(-halfZ, halfZ));
-                var surface = terrain.Sample(p.x, p.z)?.Surface;
-                bool rough = surface == GolfStrategyLab.Simulation.Core.Terrain.TerrainSurface.Rough;
-                if (!rough && surface != GolfStrategyLab.Simulation.Core.Terrain.TerrainSurface.Fairway)
+                var p = i < 800
+                    ? (i % 2 == 0 ? fairwayStart : roughStart) + new Vector3(Range(-1.1f, 1.1f), 0, Range(-.8f, 1.55f))
+                    : centre + new Vector3(Range(-halfX, halfX), 0, Range(-halfZ, halfZ));
+                if ((p - fairwayStart).sqrMagnitude < .012f || (p - roughStart).sqrMagnitude < .012f)
                     continue;
-                var tint = rough ? new Color(.36f, .44f, .23f) : new Color(.44f, .54f, .28f);
+                var surface = terrain.Sample(p.x, p.z)?.Surface;
+                bool rough = surface == TerrainSurface.Rough;
+                if (!rough && surface != TerrainSurface.Fairway)
+                    continue;
+                var tint = rough ? new Color(.31f, .425f, .22f) : new Color(.428f, .55f, .27f);
                 for (int j = 0; j < 4; j++)
                 {
                     Vector3 foot = p + new Vector3(Range(-.035f, .035f), 0, Range(-.035f, .035f));
                     if (terrain.Sample(foot.x, foot.z)?.Surface != surface)
                         continue;
                     var axis = Quaternion.Euler(0, Range(0, 180), 0) * Vector3.right;
-                    float h = (rough ? .043f : .015f) * Range(.5f, 1.3f);
+                    float h = (rough ? .034f : .013f) * Range(.55f, 1.22f);
                     int index = vertices.Count;
-                    Add(foot - axis * h * .09f, tint * .75f, Vector2.zero);
-                    Add(foot + axis * h * .09f, tint * .8f, Vector2.zero);
-                    Add(foot + Vector3.up * h + axis * h * .35f, tint * 1.10f, Vector2.zero);
+                    Add(foot - axis * h * .10f, tint * .78f, Vector2.zero);
+                    Add(foot + axis * h * .10f, tint * .86f, Vector2.zero);
+                    Add(foot + Vector3.up * h + axis * h * .38f, tint * 1.18f, Vector2.zero);
                     solid.Add(index);
                     solid.Add(index + 1);
                     solid.Add(index + 2);

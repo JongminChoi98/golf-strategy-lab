@@ -24,6 +24,7 @@ namespace GolfStrategyLab.Presentation
         private ShortGameSceneContext context;
         public FlatTestTerrain Terrain => ShortGameSceneContext.RequireTerrain(context, this);
         public CameraPreset Selected { get; private set; }
+        internal event Action<Camera> FramingChanged;
 
         private Camera lens;
         private ShotInput input;
@@ -63,7 +64,8 @@ namespace GolfStrategyLab.Presentation
         {
             path = result;
             playbackTime = result?.Initial.Time ?? 0;
-            if(result != null) playbackSubject=Point(result.Initial);
+            if (result != null)
+                playbackSubject = Point(result.Initial);
             Fit();
         }
 
@@ -75,6 +77,7 @@ namespace GolfStrategyLab.Presentation
             {
                 PlacePlayer();
                 RefreshMarkers();
+                FramingChanged?.Invoke(lens);
             }
         }
 
@@ -114,6 +117,7 @@ namespace GolfStrategyLab.Presentation
             else
                 PlaceAnalysis();
             RefreshMarkers();
+            FramingChanged?.Invoke(lens);
         }
 
         private Vector3 StartPosition => path != null ? Point(path.Initial) : SceneCoordinates.ToVector3(address ?? Terrain.Start);
@@ -124,13 +128,15 @@ namespace GolfStrategyLab.Presentation
             lens.fieldOfView = 53;
             var start = StartPosition;
             var hole = SceneCoordinates.ToVector3(Terrain.Hole);
-            Vector3 forward = Vector3.ProjectOnPlane(hole - start, Vector3.up).normalized;
-            if (forward.sqrMagnitude < .01f)
-                forward = Vector3.forward;
-            if (input != null && path != null)
-                forward = Vector3.Slerp(forward, new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading)), .32f * Mathf.SmoothStep(0, 1, (float)(playbackTime - path.Initial.Time) / .8f));
-            Vector3 focus = start;
-            Vector3 subject = start;
+            Vector3 pinHeading = Vector3.ProjectOnPlane(hole - start, Vector3.up).normalized;
+            if (pinHeading.sqrMagnitude < .01f)
+                pinHeading = Vector3.forward;
+            Vector3 aim = input == null ? pinHeading :
+                new Vector3((float)Math.Sin(input.Heading), 0, (float)Math.Cos(input.Heading));
+            float aimOffset = Vector3.SignedAngle(pinHeading, aim, Vector3.up);
+            float ground = (float)Terrain.GroundHeight;
+            Vector3 subject = path == null ? start + Vector3.up * (float)GolfEquipmentSpecs.BallRadius : playbackSubject;
+            Vector3 focus = subject;
             float pullback = 0;
             if (path != null)
             {
@@ -138,20 +144,34 @@ namespace GolfStrategyLab.Presentation
                 // or rendering at another frame rate produces the same pose for the same time.
                 double t = Math.Max(path.Initial.Time, Math.Min(playbackTime, path.FinalStop.Time));
                 var trailing = Point(path.EvaluateForPlayback(Math.Max(path.Initial.Time, t - .18)));
-                subject = playbackSubject;
-                focus = Vector3.Lerp(trailing, subject, .52f);
-                pullback = Mathf.SmoothStep(0, 1, (float)(t - path.Initial.Time) / .8f);
+                focus = Vector3.Lerp(trailing, subject, .68f);
+                pullback = Mathf.SmoothStep(0, 1, (float)(t - path.Initial.Time) / .95f);
             }
 
-            float rise = Mathf.Max(0, focus.y - (float)Terrain.GroundHeight);
+            // Ease out of steering near or past the pin so that a putt through the cup never flips the view.
+            Vector3 toPin = Vector3.ProjectOnPlane(hole - focus, Vector3.up);
+            float pinAhead = Vector3.Dot(toPin, pinHeading);
+            float steer = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 6, pinAhead));
+            Vector3 forward = pinHeading;
+            if (steer > 0)
+                forward = Vector3.Slerp(pinHeading, toPin.normalized, steer);
+
+            // A narrow phone needs room on the aimed side for the ground chevrons and the outgoing path.
+            float narrow = Mathf.InverseLerp(.95f, .46f, lens.aspect * content.width);
+            float divergence = Mathf.Clamp(aimOffset / 55f, -1, 1) * (1 - pullback);
+            forward = Quaternion.AngleAxis(aimOffset * .17f * (1 - pullback), Vector3.up) * forward;
+            float rise = Mathf.Max(0, focus.y - ground - (float)GolfEquipmentSpecs.BallRadius);
             var side = Vector3.Cross(Vector3.up, forward);
-            var eye = focus - forward * (1.53f + 1.12f * pullback) + side * (.14f + 1.18f * pullback) + Vector3.up * (.39f + .27f * pullback - .30f * rise);
+            float distance = 1.53f + .94f * pullback + .35f * narrow * Mathf.Abs(divergence);
+            var eye = focus - forward * distance + side * (.14f + .27f * pullback) +
+                Vector3.up * (.39f + .24f * pullback - .30f * rise);
             transform.position = eye;
             Vector3 direction = (subject - eye).normalized;
             float tangent = Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2);
-            float x = content.center.x - .035f * content.width;
+            float x = content.center.x - (.065f + .105f * narrow * divergence) * content.width;
             float addressHeight = pixels.x > pixels.y ? .25f : .12f;
-            float y = Mathf.Lerp(content.yMin, content.yMax, Mathf.Lerp(addressHeight, .38f, pullback));
+            float airborne = Mathf.SmoothStep(0, .16f, rise / 1.8f);
+            float y = Mathf.Lerp(content.yMin, content.yMax, Mathf.Lerp(addressHeight, .32f, pullback) + airborne);
             // Aim the subject's camera-local ray at an inset viewport position without rolling the horizon.
             float rayX = (2 * x - 1) * tangent * lens.aspect, rayY = (2 * y - 1) * tangent;
             float rayLength = Mathf.Sqrt(1 + rayX * rayX + rayY * rayY);
@@ -184,21 +204,11 @@ namespace GolfStrategyLab.Presentation
             }
             else if (Selected == CameraPreset.Overview)
             {
-                foreach (double x in new[]
-                {
-                    b.MinX,
-                    b.MaxX
-                }
-
-                )
-                    foreach (double z in new[]
-                    {
-                        b.MinZ,
-                        b.MaxZ
-                    }
-
-                    )
-                        Include(new Vector3((float)x, (float)Terrain.GroundHeight, (float)z));
+                float ground = (float)Terrain.GroundHeight;
+                Include(new Vector3((float)b.MinX, ground, (float)b.MinZ));
+                Include(new Vector3((float)b.MaxX, ground, (float)b.MinZ));
+                Include(new Vector3((float)b.MinX, ground, (float)b.MaxZ));
+                Include(new Vector3((float)b.MaxX, ground, (float)b.MaxZ));
             }
             else
             {

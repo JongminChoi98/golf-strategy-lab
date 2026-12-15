@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using GolfStrategyLab.Presentation;
+using GolfStrategyLab.Simulation.Core;
 using GolfStrategyLab.Simulation.Core.Terrain;
 using NUnit.Framework;
 using UnityEngine;
@@ -107,7 +108,7 @@ namespace GolfStrategyLab.Presentation.Tests
             Assert.That(panel.anchorMin, Is.EqualTo(safe.min));
             Assert.That(panel.anchorMax, Is.EqualTo(safe.max));
             Assert.That(content.xMin, Is.EqualTo(safe.xMin));
-            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 149f * (720f/420) / 1280).Within(1e-6));
+            Assert.That(content.yMin, Is.EqualTo(safe.yMin + 152f * (720f/420) / 1280).Within(1e-6));
             Assert.That(content.yMax, Is.EqualTo(safe.yMax - 110f * (720f/420) / 1280).Within(1e-6));
         }
 
@@ -136,6 +137,58 @@ namespace GolfStrategyLab.Presentation.Tests
                 view.ProjectMarkers(camera, false, whole);
                 Assert.That(Part(view,"Ball Marker").gameObject.activeSelf, Is.False);
                 Assert.That(Part(view,"Hole Marker").gameObject.activeSelf, Is.False);
+            }
+        }
+
+        [TestCase(720,1280)]
+        [TestCase(1080,2340)]
+        [TestCase(1280,720)]
+        public void AddressAndFollowKeepBallVisibleThroughExtremeHeadings(int width, int height)
+        {
+            var target = RenderTexture.GetTemporary(width, height, 24);
+            var original = camera.targetTexture;
+            var rig = camera.GetComponent<ShortGameCamera>();
+            var controls = Components<CameraPresetControls>().Single();
+            var player = Components<ShotPlaybackController>().Single();
+            var view = Components<GolfLandmarksView>().Single();
+            var pin = view.transform.Find("Hole Disc");
+            try
+            {
+                camera.targetTexture = target;
+                rig.Select(CameraPreset.Player);
+                foreach (LieType lie in System.Enum.GetValues(typeof(LieType)))
+                foreach (int degrees in new[] {-30, 0, 30})
+                {
+                    player.Select(lie, ShotType.Pitch, .75, degrees * System.Math.PI / 180);
+                    Rect content = controls.Layout(rig.Selected, new Rect(0,0,1,1), new Vector2Int(width,height));
+                    Check(pin.position, "cup");
+                    var guide = view.transform.Find("Aim guide").GetComponent<MeshFilter>();
+                    foreach (var point in guide.sharedMesh.vertices)
+                        Check(guide.transform.TransformPoint(point), "aim");
+                    player.Toggle();
+                    var shot = player.Result;
+                    Assert.That(shot, Is.Not.Null);
+                    for (int i = 0; i <= 32; i++)
+                    {
+                        double time = shot.ElapsedTime * i / 32;
+                        player.Advance(time - player.Elapsed);
+                        Check(view.transform.Find("Ball").position, "ball");
+                        Assert.That(player.Result, Is.SameAs(shot));
+                        Assert.That(player.Elapsed, Is.EqualTo(time).Within(1e-9));
+                    }
+
+                    void Check(Vector3 point, string label)
+                    {
+                        var uv = camera.WorldToViewportPoint(point);
+                        Assert.That(uv.z > camera.nearClipPlane && content.Contains(uv), Is.True,
+                            $"{lie} {degrees}° {label} at {uv} is outside {content}");
+                    }
+                }
+            }
+            finally
+            {
+                camera.targetTexture = original;
+                RenderTexture.ReleaseTemporary(target);
             }
         }
     }

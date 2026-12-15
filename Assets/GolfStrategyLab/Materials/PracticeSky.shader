@@ -15,10 +15,11 @@ Shader "GolfStrategyLab/Practice Sky"
    float Noise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(Hash(i),Hash(i+float2(1,0)),f.x),lerp(Hash(i+float2(0,1)),Hash(i+1),f.x),f.y);}
    half4 Frag(V i):SV_Target{
     float3 d=normalize(i.dir);float h=max(0,d.y);
-    half3 sky=lerp(half3(.85,.873,.80),half3(.40,.665,.82),saturate(pow(h,.58)*1.32));
-    float2 p=d.xz/max(.10,h+.12)*1.7;
+    half3 sky=lerp(half3(.87,.914,.881),half3(.31,.616,.825),saturate(pow(h,.55)*1.48));
+    float2 p=d.xz/max(.10,h+.12)*float2(1.55,2.10);
     float cloud=Noise(p)*.52+Noise(p*2.04)*.27+Noise(p*4.1)*.14+Noise(p*8.3)*.07;
-    sky=lerp(sky,half3(.98,.964,.89),smoothstep(.47,.72,cloud)*.56*smoothstep(.008,.12,h));
+    half3 vapour=lerp(half3(.78,.84,.87),half3(1,.982,.93),smoothstep(.49,.69,cloud));
+    sky=lerp(sky,vapour,smoothstep(.48,.68,cloud)*.75*smoothstep(.03,.17,h));
     #ifndef UNITY_COLORSPACE_GAMMA
      sky=SRGBToLinear(sky);
     #endif

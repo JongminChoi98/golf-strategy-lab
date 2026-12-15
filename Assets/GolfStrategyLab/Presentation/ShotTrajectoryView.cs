@@ -9,13 +9,18 @@ namespace GolfStrategyLab.Presentation
     {
         private readonly Transform root;
         private readonly Material material;
+        private readonly ShortGameCamera rig;
+        private LineRenderer landing, stop;
+        private Vector3 landingCentre, stopCentre;
         private readonly MaterialPropertyBlock style = new MaterialPropertyBlock();
         private readonly List<LineRenderer> pool = new List<LineRenderer>();
         private int used;
 
-        internal ShotTrajectoryView(Transform parent, Material material)
+        internal ShotTrajectoryView(Transform parent, Material material, ShortGameCamera rig)
         {
             this.material = material;
+            this.rig = rig;
+            rig.FramingChanged += ProjectEvents;
             root = new GameObject("Shot trajectory").transform;
             root.SetParent(parent, false);
         }
@@ -23,6 +28,7 @@ namespace GolfStrategyLab.Presentation
         internal void Clear()
         {
             for (int i = 0; i < used; i++) pool[i].enabled = false;
+            landing = stop = null;
             used = 0;
         }
 
@@ -35,10 +41,9 @@ namespace GolfStrategyLab.Presentation
                 if (!air && segment.Phase != ShotPhase.Sliding && segment.Phase != ShotPhase.Rolling) continue;
                 bool bounce = segment.Phase == ShotPhase.Bounce;
                 bool slide = segment.Phase == ShotPhase.Sliding;
-                var color = air ? (bounce ? new Color32(248, 179, 79, 255) : new Color32(204, 245, 246, 255))
-                                : (slide ? new Color32(250, 199, 112, 255) : new Color32(255, 247, 207, 255));
-                // Keep at least two raster columns in the widest overview. The shader caps near-view width.
-                var line = Line(segment.Phase.ToString(), color, 0.075f, bounce ? 4 : slide ? 9 : air ? 0 : 2);
+                var color = air ? (bounce ? new Color32(255, 177, 55, 255) : new Color32(198, 243, 255, 255))
+                                : (slide ? new Color32(255, 205, 104, 255) : new Color32(255, 251, 212, 255));
+                var line = Line(segment.Phase.ToString(), color, 0.105f, bounce ? 4 : slide ? 9 : air ? 0 : 2);
                 if (air)
                 {
                     line.positionCount = segment.Samples.Count;
@@ -48,8 +53,13 @@ namespace GolfStrategyLab.Presentation
                 else DrawGround(line, segment, slide);
             }
 
-            if (shot.FirstContact.HasValue) Mark("First landing", shot.FirstContact.Value, 12, new Color32(248, 179, 79, 255));
-            Mark("Final stop", shot.FinalStop, 4, new Color32(255, 247, 207, 255));
+            if (shot.FirstContact.HasValue)
+            {
+                landingCentre = Position(shot.FirstContact.Value);
+                landing = Mark("First landing", 24, new Color32(255, 173, 52, 255));
+            }
+            stopCentre = Position(shot.FinalStop);
+            stop = Mark("Final stop", 4, new Color32(255, 251, 212, 255));
         }
 
         private static Vector3 Position(BallState state) =>
@@ -88,19 +98,54 @@ namespace GolfStrategyLab.Presentation
             }
         }
 
-        private void Mark(string name, BallState state, int corners, Color color)
+        private LineRenderer Mark(string name, int corners, Color color)
         {
-            var line = Line(name, color, 0.016f, 0);
+            var line = Line(name, color, .15f, 0);
+            line.useWorldSpace = false;
             line.loop = true;
             line.positionCount = corners;
-            Vector3 across = Vector3.right;
-            Vector3 up = Vector3.forward;
             for (int i = 0; i < corners; i++)
             {
                 float angle = i * Mathf.PI * 2 / corners;
-                line.SetPosition(i, Position(state) + Vector3.up * (.006f - (float)GolfEquipmentSpecs.BallRadius) +
-                    (across * Mathf.Sin(angle) + up * Mathf.Cos(angle)) * (corners == 4 ? .081f : .067f));
+                line.SetPosition(i, new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0));
             }
+            return line;
+        }
+
+        private void ProjectEvents(Camera lens)
+        {
+            if (landing) Project(landing, landingCentre, lens, 10);
+            if (stop) Project(stop, stopCentre, lens, 13);
+        }
+
+        // Project a small outline on the centre ray. Move it along that ray just enough to
+        // clear the ground. The screen centre follows the same event in every projection.
+        private static void Project(LineRenderer marker, Vector3 centre, Camera lens, float radiusPixels)
+        {
+            Vector3 screen = lens.WorldToScreenPoint(centre);
+            marker.enabled = screen.z > lens.nearClipPlane;
+            if (!marker.enabled) return;
+            float scale = Mathf.Min(lens.pixelHeight, lens.pixelWidth) / 720f;
+            float units = lens.orthographic ? 2 * lens.orthographicSize :
+                2 * screen.z * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad * .5f);
+            float radius = radiusPixels * scale * units / lens.pixelHeight;
+            if (!lens.orthographic)
+            {
+                // Leave a gap around the physical cover even when the camera has caught up.
+                float minRadius = (float)GolfEquipmentSpecs.BallRadius * (marker.positionCount == 4 ? 1.85f : 1.35f);
+                radius = Mathf.Max(radius, minRadius);
+            }
+            float clearance = Mathf.Max(0, radius * 1.15f * Mathf.Abs(lens.transform.up.y)
+                - (float)GolfEquipmentSpecs.BallRadius + .003f);
+            var ray = lens.ScreenPointToRay(screen);
+            float shift = Mathf.Min(screen.z * .45f, clearance / Mathf.Max(.02f, -ray.direction.y));
+            Vector3 anchor = centre - ray.direction * shift;
+            if (!lens.orthographic)
+                radius *= lens.WorldToScreenPoint(anchor).z / screen.z;
+            marker.transform.SetPositionAndRotation(anchor, lens.transform.rotation);
+            marker.transform.localScale = Vector3.one * radius;
+            // LineRenderer width is in world space, independent of the local point scale.
+            marker.widthMultiplier = radius * .23f;
         }
 
         private LineRenderer Line(string name, Color color, float width, float repeats)
@@ -119,6 +164,9 @@ namespace GolfStrategyLab.Presentation
             }
             var line = pool[used++];
             line.name = name;
+            line.useWorldSpace = true;
+            line.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            line.transform.localScale = Vector3.one;
             line.loop = false;
             line.enabled = true;
             line.widthMultiplier = width;
@@ -130,6 +178,7 @@ namespace GolfStrategyLab.Presentation
 
         internal void Dispose()
         {
+            if (rig) rig.FramingChanged -= ProjectEvents;
             if (!root) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(root.gameObject);
             else UnityEngine.Object.DestroyImmediate(root.gameObject);

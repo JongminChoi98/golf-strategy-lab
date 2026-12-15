@@ -902,3 +902,26 @@ v0.2 세로 Side의 Playing은 29.997–30.013 FPS, P95 33.758–33.889 ms였다
 비교 화면은 동일한 1080×2340, Rough/Pitch·강도 75%·방향 0°·구름 진입 후 0.2초다. 표시값은 양쪽 모두 Carry 2.57 m, Run 2.33 m, Total 4.89 m, Time 2.74 s다. 실제 화면을 축소 배치한 비교본과 원본을 구분해 보존했다. 새 8장 캡처는 [README의 전체 Unity 테스트](../README.md) 실행 전에 `GSL_PRACTICE_CAPTURES`를 출력 디렉터리로 지정해 다시 얻을 수 있다.
 
 **다음 검증.** Android 실기기 검증에 착수할 수 있다. 새 수목 컷아웃·그림자의 GPU 비용과 메모리, 실제 주사율·프레임 타이밍, 직접 손가락 조작과 고령 사용자 가독성·추적 시점의 편안함은 미검증이다. v0.3 당시 Galaxy 성능 수치는 과거 화면의 기준이다. 이번 작업에서 APK 빌드·기기 배포·v0.4 개발은 수행하지 않았다.
+
+<a id="range-review"></a>
+
+## 2026-12-15 · 3D 연습장과 샷 재생 화면 보완
+
+**Editor 검증 통과.** 사용자가 지정한 v0.3 기준선은 `5704b6e`다. 작업을 시작할 때 로컬과 원격 main에는 [첫 연습장 개편](#practice-upgrade) 커밋 `71618b2`가 이미 적용돼 있었다. 그 위에서 프레이밍, 장면 디테일, 조작과 화면 검사를 보완했다. v0.2 세로 Side Playing의 P95 재인용도 해당 커밋에 **33.758–33.889 ms**로 정정돼 있어 High arc·Baseline 원표와 다시 대조했다. [v0.2 기록](#step-2-11)
+
+- **거리감과 표면.** 기존 텍스처의 입자와 잎 결을 서로 다른 방향·배율로 샘플링하고, 예초 띠를 화면 미분 폭으로 여과한다. 기존 3,400개 풀 군집 후보 중 800개를 페어웨이·러프 대표점 주변에 집중했다. 공 밑은 비우고 먼 나무의 교차 면 수를 줄였다. 잔디와 하늘의 밝기, 원경의 푸른 안개, 공의 딤플 음영과 주광을 따른 접촉 그림자를 조정했다. 표시용 배경과 플레이 가능한 평면은 기존 경계를 공유한다.
+- **Player와 분석 시점.** 이전 세로 로브 화면에서 첫 착지 후 핀이 사라져, 공과 핀의 상대 방향과 남은 전방 거리에 따라 추적 방위를 조정했다. 홀을 통과할 때 회전이 뒤집히는 것을 피하기 위해 핀 근처에서는 보정을 줄인다. 낮은 시점에서 끊겨 보이던 조준 화살표를 짧고 굵게 바꿨다. 첫 착지 원과 최종 정지 마름모는 사건의 화면 중심을 지키며 카메라를 향한다. Side에서 각 표식만 껐다 켜 비교한 36×36 px 패치의 변화량은 각각 162·298픽셀이었다.
+- **조작과 접근성.** 각 라이와 샷에 직접 그린 도해를 연결했다. 현재 선택은 배경·글씨 굵기·밑줄로 구분한다. 넓은 가로 설정창은 두 열을 사용한다. 설정창을 여는 동안 진행 중인 재생은 일시정지한다. 취소하면 이전 재생 시각과 결과를 유지하고, 원래 일시정지한 상태는 계속 정지한다. 재생 진행률과 표면 이름을 표시하고 완료 후 중복됐던 재생 버튼을 하나로 합쳤다. [표현 계약과 에셋 출처](ARCHITECTURE.md#practice-presentation)
+- **검증 범위.** 독립 .NET Release NUnit 275/275, Unity 6000.6.11f1·URP 17.6.0의 D3D11 전체 테스트 321/321(코어 어셈블리 274, Presentation 47)이 통과했다. 실패·건너뜀·미판정은 0건이다. 이전 318개에 해상도별 극단 조준 회귀 3개를 더했다. 720×1280·1080×2340·1280×720에서 세 라이 × −30°·0°·+30°의 Pitch(75%)를 검사했다. 준비 위치에서 컵과 조준선, 각 경로 33개 시각의 공을 가시 영역과 대조했다. 가상 마우스·터치로 직접 선택·취소·일시정지·재개·Replay·Reset 및 기존 세 프리셋 접근을 검사했다. 두 방향 설정창의 선택·실행 버튼 19개는 화면 안에서 서로 겹치지 않았다. 강도 0과 이탈·실패도 기존 결과 표시를 비우거나 즉시 정지하는지 확인했다.
+- **기준선 보호.** 실제 공 지름은 0.04267 m다. Player의 공 Renderer를 껐을 때 이미지에서 바뀐 영역의 가로 폭은 위 해상도 순서로 35·50·24 px였다(50 px 검사창). `5704b6e`와 비교해 Simulation/Core·공통 EditMode 테스트·dotnet·Packages·ProjectSettings·global.json의 내용은 동일하다. 코어 DLL의 참조는 양쪽 모두 netstandard 한 개다. GSL-F03·GSL-Q03의 실제 손가락 조작, 고령 사용자 접근성과 카메라 편안함, Android GPU·메모리·프레임 성능은 기기 검증 대상이다. 이번 변경으로 Android APK를 빌드하지 않았다.
+
+### 실제 Unity 화면과 비교 조건
+
+| 보기 | PNG 원본 |
+| --- | --- |
+| Player와 샷 설정 | [준비](evidence/practice-range-2026-12-15/01-player-ready.png) · [세로 설정](evidence/practice-range-2026-12-15/02-shot-setup.png) · [가로 설정](evidence/practice-range-2026-12-15/09-landscape-setup.png) |
+| 페어웨이 로브 75%, 정면 | [비행](evidence/practice-range-2026-12-15/03-player-flight.png) · [첫 접촉](evidence/practice-range-2026-12-15/04-first-contact.png) · [구름](evidence/practice-range-2026-12-15/05-rolling.png) · [최종 정지](evidence/practice-range-2026-12-15/08-final-result.png) |
+| 분석과 경계 | [Overview](evidence/practice-range-2026-12-15/06-overview.png) · [가로 Side](evidence/practice-range-2026-12-15/07-side-landscape.png) · [맨땅 이탈](evidence/practice-range-2026-12-15/10-landscape-outside.png) |
+| 1080×2340 Player, Rough/Pitch 75%, 0°, 구름 진입 후 0.2초 | [v0.3 원본](evidence/v0.3-editor/Player-1080x2340.png) · [개선 원본](evidence/practice-range-2026-12-15/rough-pitch-player.png) · [두 화면의 축소 비교](evidence/practice-range-2026-12-15/comparison.png) |
+
+비교한 두 화면의 수치는 Carry 2.57 m, Run 2.33 m, Total 4.89 m, Time 2.74 s로 동일하다. [전체 Unity 테스트](../README.md)를 실행할 때 `GSL_PRACTICE_CAPTURES`를 외부 폴더로 지정하면 위 01–10번 장면을, `GSL_SURFACE_CAPTURES`를 지정하면 비교용 Player 등 세 시점의 원본을 얻을 수 있다.

@@ -1,5 +1,6 @@
 using System;
 using GolfStrategyLab.Simulation.Core;
+using GolfStrategyLab.Simulation.Core.Terrain;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -21,6 +22,7 @@ namespace GolfStrategyLab.Presentation
         private Text shotName, settingsText, playText, status, surfaces, sheetTitle;
         [SerializeField]
         private Text[] figures;
+        [SerializeField] private RectTransform progress;
         private readonly double[] strengths =
         {
             0,
@@ -41,11 +43,12 @@ namespace GolfStrategyLab.Presentation
         private LieType lie;
         private ShotType type;
         private int power, aim;
-        internal float DockHeight => playback && playback.Result != null ? 193 : 134;
+        internal float DockHeight => playback && playback.Result != null ? 205 : 137;
 
         private Transform[] resultFields;
         private ShortGameCamera cameraRig;
         private bool? expanded;
+        private ShotResult resumeOnClose;
         internal bool SetupOpen => sheet && sheet.activeSelf;
 
         private void OnEnable()
@@ -114,7 +117,7 @@ namespace GolfStrategyLab.Presentation
                 referenceShots[i].onClick.RemoveListener(reference[i]);
             playback.Changed -= Refresh;
             choose = null;
-            sheet.SetActive(false);
+            Close();
         }
 
         private static string LieName(LieType l) => l == LieType.BareGround ? "Bare ground" : l.ToString();
@@ -123,6 +126,12 @@ namespace GolfStrategyLab.Presentation
         private static string Degrees(int degrees) => degrees > 0 ? "+" + degrees + "°" : degrees + "°";
         private void Open()
         {
+            if (SetupOpen) return;
+            if (playback.State == PlaybackState.Playing)
+            {
+                resumeOnClose = playback.Result;
+                playback.Toggle();
+            }
             var s = playback.Selection;
             lie = s?.Lie ?? LieType.Fairway;
             type = s?.Shot ?? ShotType.Pitch;
@@ -136,7 +145,15 @@ namespace GolfStrategyLab.Presentation
             Highlight();
         }
 
-        private void Close() => sheet.SetActive(false);
+        private void Close()
+        {
+            sheet.SetActive(false);
+            var held = resumeOnClose;
+            resumeOnClose = null;
+            if (held != null && playback.isActiveAndEnabled && playback.State == PlaybackState.Paused &&
+                ReferenceEquals(held, playback.Result))
+                playback.Toggle();
+        }
         private void ShowReferences()
         {
             options.SetActive(false);
@@ -174,9 +191,29 @@ namespace GolfStrategyLab.Presentation
             for (int i = 0; i < choices.Length; i++)
             {
                 bool on = i == (int)lie || i == 3 + (int)type || i == 7 + power || i == 12 + aim;
-                choices[i].image.color = on ? new Color32(29, 77, 62, 255) : new Color32(230, 235, 225, 255);
-                choices[i].GetComponentInChildren<Text>().color = on ? Color.white : new Color32(39, 59, 46, 255);
+                choices[i].image.color = on ? new Color32(18, 78, 65, 255) : new Color32(230, 236, 228, 255);
+                var text = choices[i].GetComponentInChildren<Text>();
+                text.color = on ? Color.white : new Color32(31, 58, 48, 255);
+                text.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
+                var diagram = choices[i].GetComponentInChildren<ShotDiagram>();
+                if (diagram) diagram.SetSelection(on);
+                var indicator = choices[i].transform.Find("Selection");
+                if (indicator) indicator.gameObject.SetActive(on);
             }
+        }
+
+        private void LateUpdate()
+        {
+            if (playback.State == PlaybackState.Playing)
+                UpdateProgress();
+        }
+
+        private void UpdateProgress()
+        {
+            if (!progress || playback.Result == null) return;
+            double duration = playback.Result.ElapsedTime;
+            float fraction = duration == 0 ? 1f : Mathf.Clamp01((float)(playback.Elapsed / duration));
+            progress.anchorMax = new Vector2(fraction, 1);
         }
 
         internal void Refresh()
@@ -188,50 +225,58 @@ namespace GolfStrategyLab.Presentation
             var state = playback.State;
             shotName.text = s == null ? PresetName(playback.Preset) : ShotName(s.Shot);
             settingsText.text = s == null ? "Reference preset" : $"{LieName(s.Lie)}   ·   {s.Strength * 100:0}% power   ·   {Degrees((int)Math.Round(s.Heading * 180 / Math.PI))} aim";
-            playText.text = state == PlaybackState.Playing ? "Pause" : state == PlaybackState.Paused ? "Resume" : state == PlaybackState.Finished ? "Play again" : "Play shot";
+            playText.text = state == PlaybackState.Playing ? "Pause" : state == PlaybackState.Paused ? "Resume" :
+                state == PlaybackState.Finished ? "Replay" : "Play shot";
             bool showResult = r != null;
             if (resultFields != null && expanded != showResult)
             {
                 expanded = showResult;
                 foreach (var field in resultFields)
                     field.gameObject.SetActive(showResult);
-                replay.gameObject.SetActive(showResult);
-                reset.gameObject.SetActive(showResult);
-                var button = (RectTransform)play.transform;
-                button.anchorMax = new Vector2(showResult ? .54f : 1, 1);
-                button.offsetMin = new Vector2(10, showResult ? -186 : -125);
-                button.offsetMax = new Vector2(showResult ? -3 : -10, showResult ? -142 : -81);
                 if (cameraRig)
                     cameraRig.Fit();
             }
 
-            reset.gameObject.SetActive(showResult || state == PlaybackState.OutsideTerrain || state == PlaybackState.Failed);
-            if (!showResult)
-            {
-                bool canReset = state != PlaybackState.Ready;
-                var primary = (RectTransform)play.transform;
-                primary.anchorMax = new Vector2(canReset ? .76f : 1, 1);
-                var resetRect = (RectTransform)reset.transform;
-                resetRect.offsetMin = new Vector2(2, -125);
-                resetRect.offsetMax = new Vector2(-10, -81);
-            }
-            else
-            {
-                var resetRect = (RectTransform)reset.transform;
-                resetRect.offsetMin = new Vector2(2, -186);
-                resetRect.offsetMax = new Vector2(-10, -142);
-            }
+            bool canReset = state != PlaybackState.Ready;
+            bool separateReplay = showResult && state != PlaybackState.Finished;
+            reset.gameObject.SetActive(canReset);
+            replay.gameObject.SetActive(separateReplay);
+            ArrangeAction(play, 0, separateReplay ? .47f : canReset ? .70f : 1);
+            if (separateReplay) ArrangeAction(replay, .47f, .74f);
+            if (canReset) ArrangeAction(reset, separateReplay ? .74f : .70f, 1);
 
             play.interactable = setup.interactable = playback.isActiveAndEnabled;
             replay.interactable = playback.isActiveAndEnabled && r != null;
             reset.interactable = playback.isActiveAndEnabled && state != PlaybackState.Ready;
-            status.text = state == PlaybackState.Failed ? "Calculation failed" : state == PlaybackState.OutsideTerrain ? "Outside test terrain" : r == null ? "Ready" : $"{playback.Phase}  ·  {r.Impacts.Count} impacts";
+            status.text = StatusText(state, r);
             status.color = state == PlaybackState.Failed || state == PlaybackState.OutsideTerrain ? new Color32(153, 63, 29, 255) : new Color32(41, 85, 64, 255);
-            surfaces.text = r == null ? "" : $"Land {r.ContactSurface?.ToString() ?? "—"}   ·   Stop {r.FinalSurface}";
+            surfaces.text = r == null ? "" : $"Land {SurfaceName(r.ContactSurface)}   ·   Stop {SurfaceName(r.FinalSurface)}";
             figures[0].text = r == null ? "—" : r.CarryDistance.ToString("0.00");
             figures[1].text = r == null ? "—" : r.Run.Length.ToString("0.00");
             figures[2].text = r == null ? "—" : r.TotalDisplacement.Length.ToString("0.00");
             figures[3].text = r == null ? "—" : r.ElapsedTime.ToString("0.00");
+            UpdateProgress();
+        }
+
+        private static string SurfaceName(TerrainSurface? surface) =>
+            surface == TerrainSurface.BareGround ? "Bare ground" : surface?.ToString() ?? "—";
+
+        private string StatusText(PlaybackState state, ShotResult result)
+        {
+            if (state == PlaybackState.Failed) return "Calculation failed";
+            if (state == PlaybackState.OutsideTerrain) return "Outside test terrain";
+            if (result == null) return "Ready";
+            int hits = result.Impacts.Count;
+            return $"{playback.Phase}  ·  {hits} {(hits == 1 ? "impact" : "impacts")}";
+        }
+
+        private static void ArrangeAction(Button button, float left, float right)
+        {
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = new Vector2(left, 0);
+            rect.anchorMax = new Vector2(right, 0);
+            rect.offsetMin = new Vector2(left == 0 ? 12 : 3, 10);
+            rect.offsetMax = new Vector2(right == 1 ? -12 : -3, 56);
         }
     }
 }
