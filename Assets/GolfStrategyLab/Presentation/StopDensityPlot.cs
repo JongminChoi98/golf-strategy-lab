@@ -19,6 +19,7 @@ namespace GolfStrategyLab.Presentation
         internal int Peak => cells.Count == 0 ? 0 : cells[cells.Count - 1].count;
         internal int Plotted { get; private set; }
         internal int CellCount => cells.Count;
+        internal (Vector3 point, int count) Cell(int index) => cells[index];
 
         internal void SetStops(SimulationResult result)
         {

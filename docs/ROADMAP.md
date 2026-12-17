@@ -1,12 +1,12 @@
 # 개발 로드맵
 
-**v0.4 확률 시뮬레이션 개발 완료, Android 실기기 검증 대기.** [코어·Editor 결과](DEVELOPMENT_LOG.md#v04-development) · [인수 범위](REQUIREMENTS.md#v04-acceptance) · [설계 계약](ARCHITECTURE.md#v04-probability)
+**v0.4 확률 시뮬레이션 개발 기준선 확정.** [수치·Android 최종 검증](DEVELOPMENT_LOG.md#v04-baseline) · [코어·Editor 결과](DEVELOPMENT_LOG.md#v04-development) · [인수 범위](REQUIREMENTS.md#v04-acceptance) · [설계 계약](ARCHITECTURE.md#v04-probability)
 
 | 순서 | 범위 | 판정 및 완료 조건 |
 | --- | --- | --- |
 | 개발 | 플레이어 편차, 난수·재현성, 반복 계산, 통계, 기존 연습장 Analysis | 완료. 12조합·상태별 분모·거리 통계·단일 샷 호환·취소·실제 Editor 렌더링을 검증했다. |
-| 실기기 | Android IL2CPP 비교 및 사용성 | 대기. 고정 시드와 입력으로 정수열·표본·분류·통계를 대조하고 100·1,000·5,000회 시간·할당·프레임 응답성, 키보드·터치·화면 회전과 백그라운드 복귀를 확인한다. |
-| 최종 검토 | v0.4 기준선 | 미확정. 실기기 증거와 기존 회귀, 잔여 위험, 빌드 입력 및 결과 보관 상태를 검토한 후 별도 판정한다. v0.5는 미착수다. |
+| 실기기 | Android IL2CPP 비교 및 사용성 | 완료. 36조건 원본·독립 통계, 100·1,000·5,000회 비용, ADB 키패드·화면 회전·백그라운드 복귀, 747초 반복 검증을 확인했다. 손가락 조작과 누적 할당량은 미검증이다. |
+| 최종 검토 | v0.4 기준선 | 완료. GSL-F05, GSL-Q01, GSL-Q02, GSL-Q04의 개발 인수 범위와 DEC-03의 L0 계약을 확인하고 APK·입력·검증 자료를 보존했다. 제품용 성능 예산과 시행 횟수는 미정이다. v0.5는 미착수다. |
 
 **v0.3 개발 기준선 확정.** Step 3.9의 .NET·Editor·Android IL2CPP 수치 대조와 SM-S931N 실기기 재생·성능·안정성 검증을 통과했다. Step 3.10에서 검증 APK와 빌드 입력·증거를 해시로 연결했다. [최종 판정](DEVELOPMENT_LOG.md#v03-baseline) · [인수 범위](REQUIREMENTS.md#v03-acceptance) · [단계별 기준](#v03-steps)
 

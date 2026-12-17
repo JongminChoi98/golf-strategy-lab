@@ -34,6 +34,13 @@ namespace GolfStrategyLab.Presentation
         internal SimulationResult Result { get; private set; }
         internal bool IsOpen { get; private set; }
         internal bool Running => pending != null;
+        // An explicit development observer subscribes on Android. Never log on a normal launch.
+        internal event Action<string> Measurement;
+        internal int Generation { get; private set; }
+        internal int Progress => pending == null ? 0 : Volatile.Read(ref pending.Completed);
+        internal bool EditingSeed => IsOpen && seed.isFocused;
+        private bool showingSeed;
+        internal string DiagnosticInput => $"{(VariationProfile)profile}.{Counts[size]}.{seed.text}";
         private int profile = (int)VariationProfile.Standard, size = 1;
         private ShotInput selection;
         private CameraPreset previousView;
@@ -45,7 +52,33 @@ namespace GolfStrategyLab.Presentation
             internal readonly CancellationTokenSource Cancellation = new CancellationTokenSource();
             internal int Completed;
             internal int Displayed = -1;
+            internal int Id;
+            internal long Started, Scheduled, Ended, Allocated = -1;
+            internal bool Measure;
             internal void Report(int value) => Volatile.Write(ref Completed, value);
+
+            internal SimulationResult Execute(MonteCarlo request, CancellationToken token)
+            {
+                if (!Measure) return request.Run(token, Report);
+                long before = -1;
+                try
+                {
+                    long bytes = GC.GetAllocatedBytesForCurrentThread();
+                    var probe = new byte[2048];
+                    long after = GC.GetAllocatedBytesForCurrentThread();
+                    if (after - bytes >= probe.Length) before = after;
+                    GC.KeepAlive(probe);
+                }
+                catch (NotSupportedException) { }
+                catch (NotImplementedException) { }
+                Started = System.Diagnostics.Stopwatch.GetTimestamp();
+                try { return request.Run(token, Report); }
+                finally
+                {
+                    Ended = System.Diagnostics.Stopwatch.GetTimestamp();
+                    if (before >= 0) Allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                }
+            }
         }
 
         internal ShotAnalysisPanel(ShotPlaybackControls controls, ShotPlaybackController playback,
@@ -222,6 +255,7 @@ namespace GolfStrategyLab.Presentation
 
         private void Cancel()
         {
+            if (pending != null) Measurement?.Invoke($"cancel id={pending.Id} completed={Progress}");
             pending?.Cancellation.Cancel();
             pending = null;
         }
@@ -236,7 +270,7 @@ namespace GolfStrategyLab.Presentation
             Plot.SetStops(null);
             legend.gameObject.SetActive(false);
             if (!IsOpen) return;
-            title.text = $"{ShotPlaybackControls.LieName(selection.Lie)}  ·  {ShotPlaybackControls.ShotName(selection.Shot)}  ·  {selection.Strength * 100:0}%  ·  {selection.Heading * 180 / Math.PI:0}°";
+            RefreshTitle();
             Highlight(variations, profile);
             Highlight(sizes, size);
             run.interactable = SeedValue(out _);
@@ -264,7 +298,8 @@ namespace GolfStrategyLab.Presentation
             var request = new MonteCarlo(playback.Simulator, SurfaceProfile.DevelopmentL0, selection,
                 (VariationProfile)profile, value, Counts[size]);
             action.text = "Cancel simulation";
-            pending = new Job();
+            pending = new Job { Id = ++Generation, Measure = Measurement != null };
+            Measurement?.Invoke($"start id={pending.Id} input={DiagnosticInput} shot={selection.Lie}.{selection.Shot} power={selection.Strength:G17} heading={selection.Heading:G17}");
             Poll();
             _ = Calculate(request, pending);
         }
@@ -274,7 +309,8 @@ namespace GolfStrategyLab.Presentation
             try
             {
                 var token = job.Cancellation.Token;
-                var result = await Task.Run(() => request.Run(token, job.Report), token);
+                if (job.Measure) job.Scheduled = System.Diagnostics.Stopwatch.GetTimestamp();
+                var result = await Task.Run(() => job.Execute(request, token), token);
                 // Unity synchronization context. A later input or run always wins.
                 if (pending != job) return;
                 Result = result;
@@ -291,11 +327,32 @@ namespace GolfStrategyLab.Presentation
                 }
                 Debug.LogException(error);
             }
-            finally { job.Cancellation.Dispose(); }
+            finally
+            {
+                if (job.Measure)
+                {
+                    double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
+                    double queue = job.Started > 0 ? (job.Started - job.Scheduled) * scale : -1;
+                    double core = job.Started > 0 ? (job.Ended - job.Started) * scale : -1;
+                    Measurement?.Invoke(FormattableString.Invariant($"end id={job.Id} cancelled={job.Cancellation.IsCancellationRequested} completed={job.Completed} queueMs={queue:F3} coreMs={core:F3} bytes={job.Allocated}"));
+                }
+                job.Cancellation.Dispose();
+            }
+        }
+
+        private void RefreshTitle()
+        {
+            // The phone number pad covers the lower field. Echo only the validated digits
+            // in the existing heading while editing and restore the shot on dismissal.
+            showingSeed = EditingSeed;
+            title.text = showingSeed
+                ? (seed.text.Length == 0 ? "Seed   ·   Enter 1–9 digits" : $"Seed   ·   {seed.text}")
+                : $"{ShotPlaybackControls.LieName(selection.Lie)}  ·  {ShotPlaybackControls.ShotName(selection.Shot)}  ·  {selection.Strength * 100:0}%  ·  {selection.Heading * 180 / Math.PI:0}°";
         }
 
         internal void Poll()
         {
+            if (IsOpen && showingSeed != EditingSeed) RefreshTitle();
             if (!Running) return;
             int completed = Volatile.Read(ref pending.Completed);
             if (pending.Displayed == completed) return;

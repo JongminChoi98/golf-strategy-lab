@@ -222,6 +222,24 @@ namespace GolfStrategyLab.Simulation.Core.Tests
         }
 
         [Test]
+        public void WidePitchLeavesGreenOnceWithoutRevisitingTheRoundedExit()
+        {
+            var model = new PlayerModel(Input(), VariationProfile.Wide);
+            var random = new RandomSampler(2026);
+            for (int i = 0; i < 4264; i++) model.Sample(random);
+            var launch = model.Sample(random);
+            Assert.That(launch.BallSpeed, Is.EqualTo(8.35044553485958).Within(1e-12));
+            var shot = Simulator.SimulateOnSurfaces(launch.Initial, Profile, ShotRecording.Trajectory);
+            var sections = shot.GroundMotion.Sections.Where(s => s.Phase == ShotPhase.Rolling).ToArray();
+            Assert.That(sections.Select(s => s.Surface), Is.EqualTo(new[]
+                { TerrainSurface.Fairway, TerrainSurface.Green, TerrainSurface.Rough }));
+            Assert.That(sections[1].End, Is.EqualTo(sections[2].Start));
+            Assert.That(sections[2].Start.Position.Z, Is.EqualTo(27.998001145272028).Within(1e-8));
+            Assert.That(shot.FinalSurface, Is.EqualTo(TerrainSurface.Rough));
+            Assert.That(shot.FinalStop, Is.EqualTo(Simulator.SimulateOnSurfaces(launch.Initial, Profile).FinalStop));
+        }
+
+        [Test]
         public void InvalidRequestsFailBeforeDrawing()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new MonteCarlo(Simulator, Profile, Input(), (VariationProfile)4, 1));

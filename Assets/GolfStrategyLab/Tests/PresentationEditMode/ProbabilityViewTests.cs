@@ -85,9 +85,19 @@ namespace GolfStrategyLab.Presentation.Tests
                 Click("Variation 3");
                 Assert.That(panel.Running, Is.False);
                 var seed = Object.FindAnyObjectByType<InputField>();
+                var heading = panel.Plot.transform.parent.Find("Analysis header/Selection").GetComponent<Text>();
+                string selectionTitle = heading.text;
+                seed.ActivateInputField();
+                yield return null;
                 seed.text = "";
                 Assert.That(ButtonNamed("Run simulation").interactable, Is.False);
+                Assert.That(panel.EditingSeed, Is.True);
+                Assert.That(heading.text, Does.Contain("1–9"));
                 seed.text = "71";
+                Assert.That(heading.text, Does.Contain("71"));
+                seed.DeactivateInputField();
+                yield return null;
+                Assert.That(heading.text, Is.EqualTo(selectionTitle));
                 Click("Run simulation");
                 yield return WaitForResult();
                 Assert.That(panel.Result.Completed, Is.EqualTo(5000));
@@ -202,6 +212,28 @@ namespace GolfStrategyLab.Presentation.Tests
                         File.WriteAllBytes(Path.Combine(dir, name + ".png"), image.EncodeToPNG());
                     }
                     if (!checkPlot) return;
+                    var expected = panel.Result.Trials.Where(t => t.Status == TrialStatus.Stopped)
+                        .Select(t => t.Stop.Value)
+                        .GroupBy(p => (Math.Floor(p.X * 4), Math.Floor(p.Z * 4)))
+                        .ToDictionary(g => g.Key, g => g.ToArray());
+                    Assert.That(panel.Plot.CellCount, Is.EqualTo(expected.Count));
+                    int sum = 0, max = 0;
+                    for (int i = 0; i < panel.Plot.CellCount; i++)
+                    {
+                        var cell = panel.Plot.Cell(i);
+                        var key = (Math.Floor(cell.point.x * 4), Math.Floor(cell.point.z * 4));
+                        var points = expected[key];
+                        expected.Remove(key);
+                        Assert.That(cell.count, Is.EqualTo(points.Length));
+                        var centre = new Vector3((float)points.Average(p => p.X), (float)points.Average(p => p.Y),
+                            (float)points.Average(p => p.Z));
+                        Assert.That(Vector3.Distance(centre, cell.point), Is.LessThan(1e-5f));
+                        sum += cell.count;
+                        max = Math.Max(max, cell.count);
+                    }
+                    Assert.That(expected, Is.Empty);
+                    Assert.That(sum, Is.EqualTo(panel.Result.Statistics.Stopped));
+                    Assert.That(max, Is.EqualTo(panel.Plot.Peak));
                     panel.Plot.enabled = false;
                     var hidden = Read();
                     panel.Plot.enabled = true;

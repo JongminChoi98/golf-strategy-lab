@@ -8,7 +8,8 @@ namespace GolfStrategyLab.Simulation.Core.Terrain
     internal static class GroundSurfaceCrossing
     {
         internal static bool FirstChange(FlatTestTerrain terrain, BallState start, BallState end, double duration,
-                                         TerrainSurface? current, out double fraction, out TerrainSurface? next)
+                                         TerrainSurface? current, out double fraction, out TerrainSurface? next,
+                                         bool onGreenEdge = false)
         {
             var p = start.Position;
             var b = start.Velocity * duration;
@@ -23,7 +24,9 @@ namespace GolfStrategyLab.Simulation.Core.Terrain
             double bx = b.X / terrain.GreenRadiusX, bz = b.Z / terrain.GreenRadiusZ;
             double cx = c.X / terrain.GreenRadiusX, cz = c.Z / terrain.GreenRadiusZ;
             double radiusSquared = x*x + z*z;
-            Roots(new[] { Difference(radiusSquared, 1), 2*(x*bx + z*bz),
+            // A just-resolved ellipse crossing is a known root at u=0. Re-evaluating
+            // its rounded position can create a second root and alternate labels at restarts.
+            Roots(new[] { onGreenEdge ? 0 : Difference(radiusSquared, 1), 2*(x*bx + z*bz),
                 bx*bx + bz*bz + 2*(x*cx + z*cz), 2*(bx*cx + bz*cz), cx*cx + cz*cz }, cuts);
 
             cuts.Sort();

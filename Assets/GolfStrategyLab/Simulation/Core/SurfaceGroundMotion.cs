@@ -33,6 +33,7 @@ namespace GolfStrategyLab.Simulation.Core
             var sections = new List<GroundSection>();
             var state = initial;
             var surface = Label(state);
+            bool restartedOnGreenEdge = false;
             for (int attempt = 0; attempt < 128; attempt++)
             {
                 var properties = surface.HasValue ? profile[surface.Value] : outside;
@@ -63,7 +64,8 @@ namespace GolfStrategyLab.Simulation.Core
                 bool Cross(ShotPhase phase, BallState start, BallState end, double duration)
                 {
                     if (duration == 0) return false;
-                    if (!GroundSurfaceCrossing.FirstChange(terrain, start, end, duration, surface, out var f, out var next))
+                    bool onGreenEdge = restartedOnGreenEdge && start.Time == solution.Initial.Time;
+                    if (!GroundSurfaceCrossing.FirstChange(terrain, start, end, duration, surface, out var f, out var next, onGreenEdge))
                     {
                         Add(phase, start, end);
                         return false;
@@ -77,6 +79,7 @@ namespace GolfStrategyLab.Simulation.Core
                             throw new ArithmeticException("Surface crossing time is not representable inside this phase.");
                         Add(phase, start, state);
                     }
+                    restartedOnGreenEdge = f > 0 && (surface == TerrainSurface.Green || next == TerrainSurface.Green);
                     surface = next;
                     return true;
                 }

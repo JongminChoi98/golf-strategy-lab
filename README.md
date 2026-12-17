@@ -2,7 +2,7 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Short-game practice range.** Play one shot or explore a simulated distribution of stops in the Unity Editor. The [Galaxy SM-S931N checks](docs/DEVELOPMENT_LOG.md#practice-android) cover the practice range through commit `ec97706`. Android validation of the new v0.4 analysis mode and its final baseline are pending.
+**Short-game practice range.** Play one shot or explore simulated stops in the Unity Editor or Android development player. See the [v0.4 numerical and SM-S931N results](docs/DEVELOPMENT_LOG.md#v04-baseline) and the [earlier practice range checks](docs/DEVELOPMENT_LOG.md#practice-android).
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
@@ -15,7 +15,7 @@ Press **Play shot** to follow the ball. The progress bar tracks playback time. A
 ## Simulate repeated shots
 
 1. In Play Mode, choose a lie, shot, power and aim in **Set up**. Use a regular shot for **Analysis**. The three reference presets remain available for single-shot playback.
-2. Open **Analysis** next to the camera controls. Choose **No variation**, **Narrow**, **Standard** or **Wide**, select 100, 1,000 or 5,000 trials and enter a seed of one to nine digits. Start with Standard, 1,000 and seed 2026.
+2. Open **Analysis** next to the camera controls. Choose **No variation**, **Narrow**, **Standard** or **Wide**, select 100, 1,000 or 5,000 trials and enter a seed of one to nine digits. The header shows the seed while you edit it. Start with Standard, 1,000 and seed 2026.
 3. Press **Run**. Overview groups in-range stops into 25 cm squares. Larger, warmer dots indicate more stops per cell. **Max** gives the busiest cell's count for that run. The red diamond marks the hole.
 4. Use **Set up** to change just the shot and run again with the same profile and seed. **Back** returns to practice and resumes an interrupted shot if its setup is unchanged. Canceling or changing the inputs clears the previous distribution.
 
@@ -63,7 +63,7 @@ if ($LASTEXITCODE) { throw 'Update failed. Check the installed app signature and
 
 The first start opens the normal player. For an instrumented cold start, use the last command with the boolean intent extra `gslVerify`. On a development build it enables a read-only playback observer, numerical checks and CPU/GPU timing. Wait for `GSL_NUMERIC complete` and the first `GSL_LAYOUT`. The private cache file contains two runs of each recording mode for 25 cases, followed by the 300-selection grid verdict. Each instrumented launch replaces this file. Save a copy before the next run. The original three uniform presets are included.
 
-`GSL_LAYOUT` reports tap coordinates in display pixels from the root Canvas. `GSL_OBS` identifies the selected lie, shot, power, heading or legacy preset, playback state, phase, surface beneath the ball, result generation, elapsed time and Transform error. `GSL_PERF` aggregates 300 frames for a single input, camera, orientation and playback state. `GSL_BENCH` reports computation time per shot. A byte count of −1 means the runtime allocation counter could not be validated. Capture PID-filtered logs before Android rotates them. Keep raw logs, numerical references and APKs outside the repository.
+`GSL_LAYOUT` reports display coordinates for enabled controls whose centers pass a foreground raycast. `GSL_OBS` includes the selection, playback state, phase, Transform error and the active panel, profile, count, seed, request ID and progress. `GSL_PERF` aggregates 300 practice frames per condition. Analysis has a separate frame file. `GSL_JOB` records scheduling, worker execution and cancellation. `GSL_DISPLAY` records completion through the end of the render frame. A byte count of −1 means the runtime allocation counter could not be validated. Capture PID-filtered logs before Android rotates them. Keep raw logs, numerical references and APKs outside the repository.
 
 For automated input, wait for a new layout after opening or closing a panel, rotating the display or changing playback state. Use the foreground controls in that layout. At rest the primary button becomes **Replay**. During a shot, use the separate **Replay** control. The device checks used ADB taps. Finger input, accessibility and comfort during extended use still need user testing.
 
@@ -76,6 +76,33 @@ dotnet test dotnet/Simulation.Core.Tests/Simulation.Core.Tests.csproj -c Release
 if ($LASTEXITCODE) { throw 'Could not read the development app verification cache' }
 ./tools/Compare-ShotVerification.ps1 -Trx "$results\standalone.trx" -EditorXml "$results\editmode.xml" -DeviceLog "$results\android-numeric.txt"
 ```
+
+### Reproducing the probability checks
+
+Use a fresh external results directory. The following commands reuse the PowerShell variables and Unity test arguments above. Run the Editor with graphics enabled and the development APK installed. The NUnit export is optional during routine tests.
+
+```powershell
+$env:GSL_PROBABILITY_OUT = Join-Path $results 'net.csv'
+dotnet test dotnet/Simulation.Core.Tests -c Release --results-directory $results --logger "trx;LogFileName=standalone.trx"
+if ($LASTEXITCODE) { throw 'Standalone tests failed' }
+$env:GSL_PROBABILITY_OUT = Join-Path $results 'editor.csv'
+if ((Start-Process $editor -ArgumentList $arguments -Wait -PassThru).ExitCode) { throw 'Editor tests failed' }
+$env:GSL_PROBABILITY_OUT = $null
+& $adb -d shell am start -S -W --user $androidUser -n com.golfstrategylab.dev/com.unity3d.player.UnityPlayerGameActivity --ez gslVerify true --ez gslProbability true
+```
+
+Wait for `GSL_PROBABILITY complete` and a new `GSL_LAYOUT` in the current process log. This export runs separately from interactive timing. An earlier cache file can survive a launch without the extra flag. Copy the files before another diagnostic launch. Use PowerShell 7.4+ for redirection and Python 3.10+ with the standard library.
+
+```powershell
+& $adb -d exec-out run-as com.golfstrategylab.dev cat cache/probability.csv > "$results/android.csv"
+if ($LASTEXITCODE) { throw 'Probability export failed' }
+python tools/compare_probability.py "$results/net.csv" "$results/editor.csv" "$results/android.csv" > "$results/platforms.json"
+if ($LASTEXITCODE) { throw 'Probability mismatch' }
+# After exercising Analysis, allow the frame buffer to flush before copying.
+& $adb -d exec-out run-as com.golfstrategylab.dev cat cache/analysis-frames.csv > "$results/frames.csv"
+```
+
+The [independent comparator](tools/compare_probability.py) checks the ordered streams, recalculates statistics and reports maximum errors. Run it with just the first two CSV paths to check the desktop pair. Rerun the deterministic comparison above using the same launch and current test files.
 
 ## The first learning experience
 

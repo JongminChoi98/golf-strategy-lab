@@ -11,6 +11,23 @@ namespace GolfStrategyLab.Presentation.Tests
     public class PlatformShotVerificationTests
     {
         [Test]
+        public void RecountProbabilityCellsAndExportOnRequest()
+        {
+            var terrain = new FlatTestTerrain(true);
+            var sim = ShotVerification.NewSimulator(terrain);
+            var input = new ShotInput(LieType.BareGround, ShotType.Pitch,
+                terrain.RepresentativeStart(LieType.BareGround), Math.PI / 6, 1);
+            var result = new MonteCarlo(sim, SurfaceProfile.DevelopmentL0, input, VariationProfile.Standard, 71).Run();
+            var stops = result.Trials.Where(t => t.Status == TrialStatus.Stopped).Select(t => t.Stop.Value);
+            var cells = stops.GroupBy(p => (Math.Floor(4 * p.X), Math.Floor(4 * p.Z))).ToArray();
+            Assert.That(cells.Sum(group => group.Count()), Is.EqualTo(result.Statistics.Stopped));
+            Assert.That(result.Statistics.Outside, Is.EqualTo(894));
+            Assert.That(result.Statistics.Failed, Is.Zero);
+            var file = Environment.GetEnvironmentVariable("GSL_PROBABILITY_OUT");
+            if (!string.IsNullOrEmpty(file)) ProbabilityVerification.Write(file, sim, terrain);
+        }
+
+        [Test]
         public void EmitRepeatablePlatformReference()
         {
             var terrain = new FlatTestTerrain(true);
