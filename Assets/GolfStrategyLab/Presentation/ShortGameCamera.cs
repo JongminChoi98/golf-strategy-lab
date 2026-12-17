@@ -189,7 +189,19 @@ namespace GolfStrategyLab.Presentation
             transform.rotation = Selected == CameraPreset.Overview ? Quaternion.Euler(65, -9, 0) : Quaternion.LookRotation(-Vector3.Cross(Vector3.up, heading) - Vector3.up * .22f, Vector3.up);
             Vector3 right = transform.right, up = transform.up;
             Vector2 lo = new Vector2(float.PositiveInfinity, float.PositiveInfinity), hi = -lo;
-            if (path != null)
+            var panel = controls ? controls.Analysis : null;
+            bool analysis = panel?.IsOpen == true;
+            if (analysis && panel.Result?.Statistics.Stopped > 0)
+            {
+                foreach (var trial in panel.Result.Trials)
+                {
+                    if (trial.Status != TrialStatus.Stopped) continue;
+                    var p = trial.Stop.Value;
+                    Include(SceneCoordinates.ToVector3((p.X, p.Y, p.Z)));
+                }
+                Include(hole);
+            }
+            else if (!analysis && path != null)
             {
                 foreach (var segment in path.Segments)
                 {

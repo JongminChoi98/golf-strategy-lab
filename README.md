@@ -2,7 +2,7 @@
 
 Golf Strategy Lab is a mobile-first 3D learning platform for golfers. It combines golf technique, physics, probability, and strategy to help players decide which shot to play and understand the trade-offs.
 
-**Short-game practice range.** The Editor and Android development player open in Player view with direct shot controls. We verified the updated range on a Galaxy SM-S931N running Android 17. The v0.3 and updated builds produced identical numerical reference files. See the [Android results, screens and limitations](docs/DEVELOPMENT_LOG.md#practice-android), [Editor rendering checks](docs/DEVELOPMENT_LOG.md#range-review), [model and inputs](docs/ARCHITECTURE.md#v03-implementation), and [v0.3 device baseline](docs/DEVELOPMENT_LOG.md#v03-baseline).
+**Short-game practice range.** Play one shot or explore a simulated distribution of stops in the Unity Editor. The [Galaxy SM-S931N checks](docs/DEVELOPMENT_LOG.md#practice-android) cover the practice range through commit `ec97706`. Android validation of the new v0.4 analysis mode and its final baseline are pending.
 
 Open the repository root in Unity Hub with Editor `6000.6.11f1`. The Android development player starts in `Assets/GolfStrategyLab/Scenes/ShortGameTest.unity`. The original Universal 3D sample scene remains in `Assets/Scenes/`. The project uses URP 17.6.0. See the bundled [template license](docs/UNITY_TEMPLATE_LICENSE.md).
 
@@ -11,6 +11,15 @@ Unity and the standalone .NET Standard 2.1 library compile the same [shot simula
 Open ShortGameTest and enter Play Mode. Start with Fairway / Pitch, 75% power, straight ahead. Choose **Set up**, select one of three lies and four shots, then pick a power level and direction. The small diagrams identify the choices. Power has five steps from 0–100%, and aim has five headings from −30° to +30°. **Apply setup** resets the ball to the selected start. **Close** discards edits and resumes a shot that was playing when you opened the panel. **Reference shots** opens the three v0.2 uniform-plane presets.
 
 Press **Play shot** to follow the ball. The progress bar tracks playback time. An amber ring marks first landing and an ivory diamond marks final rest. **Overview** shows the path relative to the pin. **Side** shows the flight and bounces in profile. **Replay** reuses the result, and **Reset** returns to the starting position. Carry, run and total are horizontal displacements. The header gives the current distance to the pin.
+
+## Simulate repeated shots
+
+1. In Play Mode, choose a lie, shot, power and aim in **Set up**. Use a regular shot for **Analysis**. The three reference presets remain available for single-shot playback.
+2. Open **Analysis** next to the camera controls. Choose **No variation**, **Narrow**, **Standard** or **Wide**, select 100, 1,000 or 5,000 trials and enter a seed of one to nine digits. Start with Standard, 1,000 and seed 2026.
+3. Press **Run**. Overview groups in-range stops into 25 cm squares. Larger, warmer dots indicate more stops per cell. **Max** gives the busiest cell's count for that run. The red diamond marks the hole.
+4. Use **Set up** to change just the shot and run again with the same profile and seed. **Back** returns to practice and resumes an interrupted shot if its setup is unchanged. Canceling or changing the inputs clears the previous distribution.
+
+Rates use every trial, including paths outside the test terrain and calculation failures. Mean and median distances to the pin use only in-range stops. A dash means there were none. The L0 profiles are synthetic examples. The rates describe this simulation and have no handicap or scoring interpretation. See the [sampling contract](docs/ARCHITECTURE.md#v04-probability) and [Editor screens, comparisons and timings](docs/DEVELOPMENT_LOG.md#v04-development).
 
 ## Running the core checks
 

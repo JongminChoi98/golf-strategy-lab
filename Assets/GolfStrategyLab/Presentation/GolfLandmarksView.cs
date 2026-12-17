@@ -143,6 +143,11 @@ namespace GolfStrategyLab.Presentation
         }
 
         internal void HideAim(){if(aimGuide)aimGuide.gameObject.SetActive(false);}
+        internal void ShowPlaybackBall(bool visible)
+        {
+            ball.gameObject.SetActive(visible);
+            if (contactShadow) contactShadow.gameObject.SetActive(visible);
+        }
         private void OnDestroy()
         {
             if(aimMesh){if(Application.isPlaying)Destroy(aimMesh);else DestroyImmediate(aimMesh);}
@@ -159,7 +164,8 @@ namespace GolfStrategyLab.Presentation
             void Place(Transform marker, Vector3 anchor, bool isBall)
             {
                 var uv = lens.WorldToViewportPoint(anchor);
-                bool visible = uv.z >= lens.nearClipPlane && uv.z <= lens.farClipPlane &&
+                bool visible = (!isBall || ball.gameObject.activeSelf) &&
+                    uv.z >= lens.nearClipPlane && uv.z <= lens.farClipPlane &&
                     uv.x > 0 && uv.x < 1 && uv.y > 0 && uv.y < 1;
                 float worldHeight = lens.orthographic ? 2 * lens.orthographicSize :
                     2 * uv.z * Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad / 2);

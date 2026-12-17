@@ -1,5 +1,13 @@
 # 개발 로드맵
 
+**v0.4 확률 시뮬레이션 개발 완료, Android 실기기 검증 대기.** [코어·Editor 결과](DEVELOPMENT_LOG.md#v04-development) · [인수 범위](REQUIREMENTS.md#v04-acceptance) · [설계 계약](ARCHITECTURE.md#v04-probability)
+
+| 순서 | 범위 | 판정 및 완료 조건 |
+| --- | --- | --- |
+| 개발 | 플레이어 편차, 난수·재현성, 반복 계산, 통계, 기존 연습장 Analysis | 완료. 12조합·상태별 분모·거리 통계·단일 샷 호환·취소·실제 Editor 렌더링을 검증했다. |
+| 실기기 | Android IL2CPP 비교 및 사용성 | 대기. 고정 시드와 입력으로 정수열·표본·분류·통계를 대조하고 100·1,000·5,000회 시간·할당·프레임 응답성, 키보드·터치·화면 회전과 백그라운드 복귀를 확인한다. |
+| 최종 검토 | v0.4 기준선 | 미확정. 실기기 증거와 기존 회귀, 잔여 위험, 빌드 입력 및 결과 보관 상태를 검토한 후 별도 판정한다. v0.5는 미착수다. |
+
 **v0.3 개발 기준선 확정.** Step 3.9의 .NET·Editor·Android IL2CPP 수치 대조와 SM-S931N 실기기 재생·성능·안정성 검증을 통과했다. Step 3.10에서 검증 APK와 빌드 입력·증거를 해시로 연결했다. [최종 판정](DEVELOPMENT_LOG.md#v03-baseline) · [인수 범위](REQUIREMENTS.md#v03-acceptance) · [단계별 기준](#v03-steps)
 
 v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 알려진 문제와 플랫폼 범위는 [v0.1 최종 판정](DEVELOPMENT_LOG.md#v01-baseline), 제품 인수 기준은 [요구사항](REQUIREMENTS.md)에 기록했다.
@@ -21,7 +29,7 @@ v0.1에서는 ShortGameTest의 정적 샷 영역과 세 시점을 검증했다. 
 
 ## v0.3 라이·샷 모델 단계 계획
 
-3.1–3.10을 마친 뒤 3D 연습장과 직접 선택형 uGUI를 별도로 개선했다. [Editor 회귀](DEVELOPMENT_LOG.md#range-review)와 [SM-S931N 실기기 검증](DEVELOPMENT_LOG.md#practice-android)을 완료했다. 사람의 직접 터치·장시간 추적 시점의 편안함·다른 기기별 성능은 후속 사용성 및 호환성 검증 항목이다. v0.4 플레이어 편차·확률 모델은 미착수다. [물리 계약](ARCHITECTURE.md#v03-implementation) · [기존 v0.3 기기 기준선](DEVELOPMENT_LOG.md#v03-baseline)
+3.1–3.10을 마친 뒤 3D 연습장과 직접 선택형 uGUI를 별도로 개선했다. [Editor 회귀](DEVELOPMENT_LOG.md#range-review)와 [SM-S931N 실기기 검증](DEVELOPMENT_LOG.md#practice-android)을 완료했다. 사람의 직접 터치·장시간 추적 시점의 편안함·다른 기기별 성능은 후속 사용성 및 호환성 검증 항목이다. [물리 계약](ARCHITECTURE.md#v03-implementation) · [기존 v0.3 기기 기준선](DEVELOPMENT_LOG.md#v03-baseline)
 
 | 단계 | 선행 조건·입력 | 산출물 | 완료 기준 |
 | --- | --- | --- | --- |

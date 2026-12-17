@@ -13,9 +13,10 @@ namespace GolfStrategyLab.Simulation.Core
         public Vector3d TangentialImpulse { get; }
         public Vector3d SlipBefore { get; }
         public Vector3d SlipAfter { get; }
+        internal bool StickingImpulse { get; }
 
         internal ImpactResult(BallState before, BallState after, double normalImpulse, Vector3d tangentialImpulse,
-                              Vector3d slipBefore, Vector3d slipAfter, TerrainSurface? surface = null,
+                              Vector3d slipBefore, Vector3d slipAfter, bool stickingImpulse, TerrainSurface? surface = null,
                               SurfaceProperties properties = null)
         {
             Surface = surface;
@@ -26,6 +27,7 @@ namespace GolfStrategyLab.Simulation.Core
             TangentialImpulse = tangentialImpulse;
             SlipBefore = slipBefore;
             SlipAfter = slipAfter;
+            StickingImpulse = stickingImpulse;
         }
     }
 
@@ -74,7 +76,8 @@ namespace GolfStrategyLab.Simulation.Core
             // The normal impulse is parallel to the contact arm, so only Jt contributes torque.
             var spin = before.AngularVelocity + Vector3d.Cross(ContactArm, tangent) * (1 / MomentOfInertia);
             var after = new BallState(before.Time, before.Position, velocity, spin);
-            return new ImpactResult(before, after, normal, tangent, slip, ContactSlip(after), surface, properties);
+            return new ImpactResult(before, after, normal, tangent, slip, ContactSlip(after),
+                                    required > 0 && required <= limit, surface, properties);
         }
 
         internal static Vector3d ContactSlip(BallState state)

@@ -28,7 +28,7 @@ namespace GolfStrategyLab.Simulation.Core
     internal static class SurfaceGroundMotion
     {
         internal static GroundMotionResult ToRest(BallState initial, FlatTestTerrain terrain,
-                                                  SurfaceProfile profile, SurfaceProperties outside)
+                                                  SurfaceProfile profile, SurfaceProperties outside, bool stickingEntry)
         {
             var sections = new List<GroundSection>();
             var state = initial;
@@ -36,7 +36,8 @@ namespace GolfStrategyLab.Simulation.Core
             for (int attempt = 0; attempt < 128; attempt++)
             {
                 var properties = surface.HasValue ? profile[surface.Value] : outside;
-                var solution = GroundMotionModel.ToRest(state, terrain.GroundHeight, properties.Ground);
+                var solution = GroundMotionModel.ToRest(state, terrain.GroundHeight, properties.Ground,
+                    stickingEntry && sections.Count == 0);
                 if (Cross(ShotPhase.Sliding, solution.Initial, solution.RollingEntry, solution.SlideDuration) ||
                     Cross(ShotPhase.Rolling, solution.SlideDuration == 0 ? state : solution.RollingEntry,
                           solution.TranslationStop, solution.RollDuration))

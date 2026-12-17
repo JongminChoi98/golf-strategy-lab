@@ -37,6 +37,7 @@ namespace GolfStrategyLab.Presentation
         private void Player() => controller.Select(CameraPreset.Player);
         private void Side() => controller.Select(CameraPreset.Side);
         private int lastDecimetres = -1;
+        internal ShotAnalysisPanel Analysis => shotPanel ? shotPanel.GetComponent<ShotPlaybackControls>().Analysis : null;
         internal void SetDistance(double metres)
         {
             int decimetres = Mathf.RoundToInt((float)metres * 10);
@@ -66,6 +67,12 @@ namespace GolfStrategyLab.Presentation
             float height = shotPanel.GetComponent<ShotPlaybackControls>().DockHeight;
             shotPanel.sizeDelta = new Vector2(width, height);
             LayoutSetup(usableWidth, usableHeight, wide);
+            var analysis = Analysis;
+            if (analysis != null)
+            {
+                if (analysis.IsOpen) return analysis.Layout(safe, pixels, scale, usableWidth, usableHeight);
+                analysis.LayoutEntry(usableWidth);
+            }
             safe.yMax -= 110 * scale / pixels.y;
             if (wide)
                 safe.xMax -= (width + 22) * scale / pixels.x;

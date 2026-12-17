@@ -49,17 +49,22 @@ namespace GolfStrategyLab.Simulation.Core
             (double speed, double angle, double spin) lie = Lie == LieType.Rough ? (0.85, 3, 0.70) :
                 Lie == LieType.BareGround ? (1.05, -2, 0.90) : (1, 0, 1);
             double speed = Strength * reference.speed * lie.speed;
-            if (Shot == ShotType.Putting)
-                return new LaunchConditions(speed, 0, Heading,
-                    PuttingModel.CreateInitial(GroundStart, speed, Heading, PuttingSpin.PureRolling));
-
-            double angle = (reference.angle + lie.angle) * Math.PI / 180;
+            double angle = Shot == ShotType.Putting ? 0 : (reference.angle + lie.angle) * Math.PI / 180;
             double backspin = Strength * reference.rpm * lie.spin * (2 * Math.PI / 60);
-            var omega = new Vector3d(-Math.Cos(Heading) * backspin, 0, Math.Sin(Heading) * backspin);
+            return LaunchAt(speed, angle, Heading, backspin);
+        }
+
+        internal LaunchConditions LaunchAt(double speed, double angle, double heading, double backspin)
+        {
+            if (Shot == ShotType.Putting)
+                return new LaunchConditions(speed, 0, heading,
+                    PuttingModel.CreateInitial(GroundStart, speed, heading, PuttingSpin.PureRolling));
+
+            var omega = new Vector3d(-Math.Cos(heading) * backspin, 0, Math.Sin(heading) * backspin);
             var centre = GolfEquipmentSpecs.BallCenter(GroundStart);
             var state = new BallState(0, new Vector3d(centre.X, centre.Y, centre.Z),
-                LaunchVelocity.FromAngles(speed, angle, Heading), omega);
-            return new LaunchConditions(speed, angle, Heading, state);
+                LaunchVelocity.FromAngles(speed, angle, heading), omega);
+            return new LaunchConditions(speed, angle, heading, state);
         }
     }
 

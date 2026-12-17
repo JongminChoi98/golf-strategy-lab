@@ -8,14 +8,18 @@ namespace GolfStrategyLab.Simulation.Core
         internal static Vector3d RollingSpin(Vector3d velocity, double wy) =>
             new Vector3d(velocity.Z / GolfEquipmentSpecs.BallRadius, wy, -velocity.X / GolfEquipmentSpecs.BallRadius);
 
-        public static GroundMotionResult ToRest(BallState initial, double groundHeight, GroundMotionParameters parameters)
+        public static GroundMotionResult ToRest(BallState initial, double groundHeight, GroundMotionParameters parameters) =>
+            ToRest(initial, groundHeight, parameters, false);
+
+        internal static GroundMotionResult ToRest(BallState initial, double groundHeight, GroundMotionParameters parameters,
+                                                   bool stickingEntry)
         {
             if (parameters == null)
                 throw new ArgumentNullException(nameof(parameters));
             ImpactModel.ValidateContact(initial, groundHeight);
             if (initial.Velocity.Y != 0)
                 throw new ArgumentOutOfRangeException(nameof(initial), "Ground motion requires zero vertical velocity.");
-            return new GroundMotionResult(initial, parameters);
+            return new GroundMotionResult(initial, parameters, stickingEntry);
         }
     }
 
@@ -66,7 +70,7 @@ namespace GolfStrategyLab.Simulation.Core
         private readonly Vector3d slideDeltaV;
         private readonly Vector3d slideDeltaOmega;
 
-        internal GroundMotionResult(BallState initial, GroundMotionParameters parameters)
+        internal GroundMotionResult(BallState initial, GroundMotionParameters parameters, bool stickingEntry)
         {
             Initial = initial;
             var v = initial.Velocity;
@@ -76,12 +80,20 @@ namespace GolfStrategyLab.Simulation.Core
             if (Roundoff(slip.X, v.X, Radius * w.Z) && Roundoff(slip.Z, v.Z, Radius * w.X))
                 slip = Vector3d.Zero;
 
+            SlideDuration = Duration(slip.Length, parameters.SlidingFriction * GravityFlight.Gravity / SlipFraction);
+            // An unclipped sticking impulse already removed slip analytically. Only discard its
+            // numerical residue if no distinct end time exists. Free inputs still require progress.
+            if (stickingEntry && initial.Time + SlideDuration == initial.Time)
+            {
+                slip = Vector3d.Zero;
+                SlideDuration = 0;
+            }
+
             // Integrate F and its torque over Tslide once; intermediate increments scale with t/Tslide.
             slideDeltaV = slip * -SlipFraction;
             slideDeltaOmega = Vector3d.Cross(ImpactModel.ContactArm, slideDeltaV) * (Mass / Inertia);
             if (!slideDeltaOmega.IsFinite)
                 throw new ArithmeticException("Sliding spin increment exceeds the supported range.");
-            SlideDuration = Duration(slip.Length, parameters.SlidingFriction * GravityFlight.Gravity / SlipFraction);
             spinDuration = Duration(Math.Abs(w.Y), parameters.VerticalSpinDeceleration);
             Advance(initial.Time, spinDuration);
 

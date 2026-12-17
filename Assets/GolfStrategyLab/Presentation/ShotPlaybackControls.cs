@@ -50,12 +50,15 @@ namespace GolfStrategyLab.Presentation
         private bool? expanded;
         private ShotResult resumeOnClose;
         internal bool SetupOpen => sheet && sheet.activeSelf;
+        internal ShotAnalysisPanel Analysis { get; private set; }
 
         private void OnEnable()
         {
             if (!sheet)
                 return;
             cameraRig = GetComponentInParent<Canvas>().worldCamera.GetComponent<ShortGameCamera>();
+            if (Application.isPlaying && Analysis == null)
+                Analysis = new ShotAnalysisPanel(this, playback, cameraRig, setup.image.sprite, playText.font, Open);
             resultFields = new[]
             {
                 transform.Find("Divider"),
@@ -116,12 +119,13 @@ namespace GolfStrategyLab.Presentation
             for (int i = 0; i < reference.Length; i++)
                 referenceShots[i].onClick.RemoveListener(reference[i]);
             playback.Changed -= Refresh;
+            Analysis?.Disable();
             choose = null;
             Close();
         }
 
-        private static string LieName(LieType l) => l == LieType.BareGround ? "Bare ground" : l.ToString();
-        private static string ShotName(ShotType s) => s == ShotType.BumpAndRun ? "Bump & run" : s == ShotType.Putting ? "Putt" : s.ToString();
+        internal static string LieName(LieType l) => l == LieType.BareGround ? "Bare ground" : l.ToString();
+        internal static string ShotName(ShotType s) => s == ShotType.BumpAndRun ? "Bump & run" : s == ShotType.Putting ? "Putt" : s.ToString();
         private static string PresetName(ShotPreset p) => p == ShotPreset.HighArc ? "High arc" : p == ShotPreset.Putt ? "Putting" : "Baseline";
         private static string Degrees(int degrees) => degrees > 0 ? "+" + degrees + "°" : degrees + "°";
         private void Open()
@@ -204,6 +208,7 @@ namespace GolfStrategyLab.Presentation
 
         private void LateUpdate()
         {
+            Analysis?.Poll();
             if (playback.State == PlaybackState.Playing)
                 UpdateProgress();
         }
@@ -223,6 +228,7 @@ namespace GolfStrategyLab.Presentation
             var s = playback.Selection;
             var r = playback.Result;
             var state = playback.State;
+            Analysis?.SelectionChanged();
             shotName.text = s == null ? PresetName(playback.Preset) : ShotName(s.Shot);
             settingsText.text = s == null ? "Reference preset" : $"{LieName(s.Lie)}   ·   {s.Strength * 100:0}% power   ·   {Degrees((int)Math.Round(s.Heading * 180 / Math.PI))} aim";
             playText.text = state == PlaybackState.Playing ? "Pause" : state == PlaybackState.Paused ? "Resume" :

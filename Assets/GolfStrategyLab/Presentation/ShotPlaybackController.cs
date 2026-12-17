@@ -18,6 +18,14 @@ namespace GolfStrategyLab.Presentation
         private int segmentIndex;
 
         public ShotInput Selection { get; private set; }
+        internal ShotSimulator Simulator => context.Simulator;
+        internal void ShowAnalysis(bool visible)
+        {
+            trajectory?.SetVisible(!visible);
+            landmarks.ShowPlaybackBall(!visible);
+            if (visible) landmarks.HideAim();
+            else if (Result == null) landmarks.ShowAim(StartPoint(), Selection?.Heading ?? 0);
+        }
         public ShotPreset Preset { get; private set; }
         public PlaybackState State { get; private set; }
         public ShotResult Result { get; private set; }

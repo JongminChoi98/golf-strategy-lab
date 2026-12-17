@@ -25,6 +25,8 @@ namespace GolfStrategyLab.Presentation
             root.SetParent(parent, false);
         }
 
+        internal void SetVisible(bool visible) => root.gameObject.SetActive(visible);
+
         internal void Clear()
         {
             for (int i = 0; i < used; i++) pool[i].enabled = false;

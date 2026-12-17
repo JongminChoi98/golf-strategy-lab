@@ -415,6 +415,47 @@ Android 개발 빌드에서 명시적 `gslVerify` 인텐트로 실행하면 앱 
 
 **에셋 출처.** Shelterbelt.png는 분기와 잎 군집으로 그린 두 수종의 1024×512 RGBA 아틀라스, TurfGrain.png는 타일형 풀잎·토양 결, PanelCorner.png는 uGUI의 9-slice 마스크다. 세 PNG, 깃발 Mesh, 배경 기하, 선택 도해와 셰이더는 이 프로젝트를 위해 직접 생성해 저장소에 수록했다. 외부 사진·모델·폰트 파일을 추가하지 않았다. 기본 구·원통, LegacyRuntime 글꼴 및 URP 셰이더 라이브러리는 설치된 Unity의 기존 참조를 사용한다. 권리 구분은 신규 아트·코드가 프로젝트 자체 제작 원본(별도 제3자 에셋 라이선스 없음), 기존 URP 템플릿이 Unity Companion License다. 이번 변경에서 프로젝트 원본에 별도 오픈 라이선스를 부여하지 않았다. [템플릿 고지](UNITY_TEMPLATE_LICENSE.md) [자체 제작 텍스처](../Assets/GolfStrategyLab/Art) · [실제 렌더링](DEVELOPMENT_LOG.md#range-review)
 
+<a id="v04-probability"></a>
+
+## v0.4 단일 샷의 정지 분포
+
+### 입력과 재현 조건
+
+[MonteCarlo](../Assets/GolfStrategyLab/Simulation/Core/MonteCarlo.cs)는 같은 Scene의 ShotSimulator, SurfaceProfile, ShotInput, VariationProfile, 부호 없는 64비트 시드와 요청 횟수를 보관한다. 지형과 라이·시작점의 일치 여부를 기존 단일 샷과 같은 경로로 검사한다. 코어 허용 범위는 1–5,000회이고 앱은 100·1,000(기본)·5,000회를 제공한다. 해당 상한은 개발용이다. 결과의 Request로 출발 위치·강도·방향, 기준 발사 상태, 실제 설정과 지형, 물성 ID, 난수·모델 버전 및 L0 등급을 추적한다. 재현 기록에는 Git 커밋과 실행 환경도 함께 남긴다.
+
+[RandomSampler](../Assets/GolfStrategyLab/Simulation/Core/RandomSampler.cs)의 버전은 `splitmix64-polar-trunc3-v1`이다. Run마다 시드부터 새로 시작한다. SplitMix64가 64비트 정수 덧셈·곱셈을 2⁶⁴ 모듈러로 수행한다. 출력 상위 53비트를 [−1, 1)로 변환해 x와 y를 차례로 뽑는다. Marsaglia polar 방식으로 0 < s = x²+y² < 1에서 z = x√(−2 ln(s)/s)를 구한다. 두 번째 정규변량은 저장하지 않는다. |z| > 3이면 그 변수만 다시 뽑는다. ±3에 확률 질량이 쌓이지 않는다. 실제 분포는 구간 안의 표준정규 밀도를 약 0.9973002로 나눈 조건부 밀도이며 평균 0, 분산 약 0.973337, 표준편차 약 0.98658이다.
+
+같은 입력·시드·버전·환경에서 시행 순서와 결과가 재현된다. 횟수를 늘리면 앞부분의 표본을 공유한다. 서로 다른 런타임에서는 정수열과 부동소수점 계산을 별도로 비교한다. 로그·제곱근·삼각함수, 절단과 지형 경계 근처의 반올림 때문에 플랫폼 간 결과의 비트 일치를 보증하지 않는다.
+
+### Player Model과 물리 엔진
+
+[PlayerModel](../Assets/GolfStrategyLab/Simulation/Core/PlayerModel.cs)은 `ShotInput.Launch()`의 라이·샷 보정 후 출력을 기준으로 사용한다. 아래 순서로 각각 독립인 z를 추출한다. 배율 k는 No variation 0, Narrow 0.5, Standard 1, Wide 2다. 모두 L0 합성 조건이며 핸디캡이나 실력 등급을 뜻하지 않는다.
+
+| 변수 | 절단 전 폭과 시행별 적용 | 적용 범위 |
+| --- | --- | --- |
+| 볼 속력 | 기준 속력 × (1 + 0.10 k z) | 전 샷. 100%에서도 기준 속력을 초과할 수 있다. |
+| 방위 | 기준 방위 + 3° k z | 전 샷. 코어에서는 rad로 변환한다. |
+| 발사각 | 기준 발사각 + 2° k z | 공중 샷만 적용하며 0 < θ ≤ π/2를 검사한다. |
+| 백스핀 | 기준 각속도 크기 × (1 + 0.15 k z) | 공중 샷만 θ와 별도로 추출한다. 방위 φ에 맞춰 (−cosφ, 0, sinφ) 축을 사용한다. 단위는 rad/s다. |
+
+강도 0과 No variation은 기준 상태를 그대로 반환한다. 퍼팅은 두 변수만 추출하고 기존 PuttingModel의 PureRolling을 적용한다. 기준·표본 모두 [ShotInput](../Assets/GolfStrategyLab/Simulation/Core/ShotInput.cs)의 LaunchAt을 거쳐 공 중심에서 시작한다. 각 시행은 기존 SimulateOnSurfaces와 Summary로 계산한다. 지형, 충돌식, 물성, 비행 적분 간격은 [v0.3](#v03-implementation)을 따른다.
+
+마지막 충돌에서 실제로 0 < |Jstick| ≤ μJn이면 무미끄럼 제약이 성립한다. 이때 두 충격량 갱신의 반올림 잔차로 인해 첫 지면 구간의 미끄러짐 종료 시각이 시작 시각과 같은 double로 표현될 때만 해당 잔차의 지속 시간을 0으로 둔다. 임의의 지면 입력, 마찰 한도를 초과한 충돌, 후속 지면 구간에는 이 예외를 적용하지 않는다. 충돌 직후 상태나 재비행의 스핀을 바꾸지 않는다. [재현과 회귀 대조](DEVELOPMENT_LOG.md#v04-development)
+
+### 시행 결과와 집계
+
+설정 오류는 첫 추출 전에 거부한다. 각 ShotTrial에는 실제 LaunchConditions와 초기 BallState, 정지 좌표, 첫 접촉·최종 표면, 수평 캐리·런·전체 변위의 크기와 상태를 보관한다. 상세 궤적은 보관하지 않는다. 샘플 또는 물리 계산의 인수·산술·실행 한도 오류는 해당 순번에 Failed로 남기고 원인과 생성 가능한 입력까지 기록한다. 성공할 때까지 다시 시도하지 않는다. 예상 밖 예외는 실행 전체의 오류로 전달한다.
+
+- **분모**는 완료한 모든 시행이다. 정상 완료 시 요청 수 = 완료 수 = Stopped + OutsideTerrain + Failed다. 경로가 한 번이라도 지형을 벗어나면 확장 평면 종점이 있어도 이탈로 센다. OB·벌타 판정을 하지 않는다.
+- **위치와 거리**는 Stopped만 사용한다. [ShotStatistics](../Assets/GolfStrategyLab/Simulation/Core/ShotStatistics.cs)가 홀까지 XZ 거리의 평균·중앙값, 캐리와 전체 수평 변위의 평균·모표준편차(해당 집합 크기 N으로 나눔)를 계산한다. 정지점이 없으면 거리 값은 null이다. 네 표면의 정지 횟수 합은 Stopped, 각 표면의 비율은 해당 횟수 / 전체 완료 수다.
+- **표본 오차**는 독립 시행 가정 아래 비율 p의 근사 95% 오차폭 1.96√(p(1−p)/N)으로 비교한다. p=0.5에서 100·1,000·5,000회는 각각 약 ±9.8·3.1·1.39%p다. 극단 비율과 희소 사건에서 정규 근사를 그대로 신뢰할 수 없다. 데이터 편향이나 실제 골퍼에 대한 예측 오차는 이 범위에 포함되지 않는다.
+
+### Unity Analysis
+
+[ShotAnalysisPanel](../Assets/GolfStrategyLab/Presentation/ShotAnalysisPanel.cs)은 기존 uGUI와 Scene의 Simulator를 사용한다. 작업 스레드는 불변 요청과 취소 토큰, 진행 카운터만 사용한다. Unity 메인 스레드가 카운터를 읽고, 완료된 작업이 여전히 현재 요청일 때만 화면에 반영한다. 입력 변경·취소·비활성화는 진행 중인 작업과 표시 결과를 무효화한다. 단일 샷이 재생 중이었다면 시간과 결과를 보존한 채 일시정지하고, 같은 결과를 유지한 채 돌아왔을 때만 재개한다.
+
+[StopDensityPlot](../Assets/GolfStrategyLab/Presentation/StopDensityPlot.cs)은 모든 정상 좌표를 (⌊X/0.25⌋, ⌊Z/0.25⌋)로 묶는다. 셀 안 실제 좌표 평균을 Overview에 투영하고 빈도 c에 따라 ln(c)/ln(max(2, 최대 빈도))로 색과 크기를 정한다. 화면의 Max는 해당 실행의 최대 셀 빈도다. 실행마다 색 눈금이 달라지므로 서로 다른 샷은 비율·거리와 함께 비교한다. 개별 표본의 표면 분류와 통계는 묶기 전 원본으로 계산한다. 화면 회전은 투영만 갱신한다.
+
 ## 모듈 책임
 
 | 모듈 | 입력과 책임 | 출력 |

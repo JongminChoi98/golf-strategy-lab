@@ -11,6 +11,8 @@ namespace GolfStrategyLab.Simulation.Core
         private readonly double height;
         private readonly FlatTestTerrain terrain;
         private readonly SurfaceProperties outside;
+        internal FlatTestTerrain Terrain => terrain;
+        internal ShotSettings Settings => settings;
 
         public ShotSimulator(ShotSettings settings, double groundHeight = 0)
         {
@@ -30,13 +32,18 @@ namespace GolfStrategyLab.Simulation.Core
 
         public ShotResult Simulate(ShotInput input, SurfaceProfile profile, ShotRecording mode = ShotRecording.Summary)
         {
+            ValidateSelection(input, profile);
+            var launch = input.Launch();
+            return SimulateCore(launch.Initial, mode, profile, input, launch);
+        }
+
+        internal void ValidateSelection(ShotInput input, SurfaceProfile profile)
+        {
             if (input == null) throw new ArgumentNullException(nameof(input));
             RequireProfile(profile);
             var p = input.GroundStart;
             if (p.Y != height || terrain.Sample(p.X, p.Z)?.Surface != input.StartSurface)
                 throw new ArgumentException("Selected lie must match the ground start.", nameof(input));
-            var launch = input.Launch();
-            return SimulateCore(launch.Initial, mode, profile, input, launch);
         }
 
         public ShotResult SimulateOnSurfaces(BallState initial, SurfaceProfile profile, ShotRecording mode = ShotRecording.Summary)
@@ -69,7 +76,8 @@ namespace GolfStrategyLab.Simulation.Core
                 entry = bounce.GroundEntry;
             }
             var ground = profile == null ? GroundMotionModel.ToRest(entry, height, settings.Ground) :
-                SurfaceGroundMotion.ToRest(entry, terrain, profile, outside);
+                SurfaceGroundMotion.ToRest(entry, terrain, profile, outside,
+                    bounce != null && bounce.Impacts.Count > 0 && bounce.Impacts[bounce.Impacts.Count - 1].StickingImpulse);
             return path.Finish(initial, contact, bounce, ground, profile, input, launch);
 
             ImpactResult Resolve(BallState incoming)

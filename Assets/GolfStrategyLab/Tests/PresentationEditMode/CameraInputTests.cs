@@ -142,6 +142,28 @@ namespace GolfStrategyLab.Presentation.Tests
                 Click("Starting lie 2");
                 Tap("Close setup");
                 Assert.That(playback.Selection.Lie.ToString(), Is.EqualTo("Rough"), "Cancel must keep the committed setup");
+                yield return null;
+                Tap("Analysis");
+                yield return null;
+                var analysis = playbackPanel.Analysis;
+                Assert.That(analysis.IsOpen, Is.True);
+                Click("Variation 1");
+                Tap("Count 2");
+                Tap("Run simulation");
+                Assert.That(analysis.Running, Is.True);
+                yield return null;
+                Tap("Run simulation");
+                Assert.That(analysis.Running, Is.False);
+                Assert.That(analysis.Result, Is.Null);
+                Tap("Count 0");
+                Click("Run simulation");
+                double deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (analysis.Running && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(analysis.Result.Completed, Is.EqualTo(100));
+                Assert.That(analysis.Result.Request.Variation.ToString(), Is.EqualTo("Narrow"));
+                Assert.That(analysis.Result.Request.Input, Is.SameAs(playback.Selection));
+                Tap("Leave analysis");
+                Assert.That(analysis.IsOpen, Is.False);
                 foreach(int index in new[]{0,2})
                 {
                     yield return null;
